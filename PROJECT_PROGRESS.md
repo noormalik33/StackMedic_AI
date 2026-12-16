@@ -491,3 +491,9 @@ Live run with process-only pooling capped at five connections passed Developer a
 Confirmed nine solution projects. Created an independent project repository on main. Local backups and the unreferenced empty Shared scaffold remain on disk. Publication and remote verification are pending. No builds, tests or services were run. Android runtime, Docker execution and installation, native SecureStorage persistence, automatic SignalR recovery and final regression and build verification remain deferred.
 
 Reviewed the candidate files, all 61 documentation captures, template configuration and local links. The project repository has no prior commits. The enclosing unrelated repository was left untouched. Flagged values were local test fixtures, UI labels and a SecureStorage lookup name. Prepared README, contributing guidelines, security reporting guidance and changelog. GitHub CLI browser authorization is pending. No remote publication has been verified.
+
+### GitHub publication verified
+
+Authenticated as noormalik33 and published the reviewed snapshot to [StackMedicAI](https://github.com/noormalik33/StackMedicAI) on main. GitHub confirmed private visibility, main as default, and initial commit c4d2d227ad01307d965566e757ae59225c947806. The remote tree matched the reviewed local tree with 492 files, nine projects and 5,472,177 bytes of file content. It includes the Dockerfile, Compose configuration and safe template. No excluded backups or detected live secrets were in that snapshot.
+
+GitHub returned rendered README HTML with 18 image tags, the logo, Windows capture, database link and Mermaid source. Relative targets resolved in the matching tree. Browser-side diagram rendering and image display were not visually verified on GitHub. All previously deferred verification tasks remain open.
