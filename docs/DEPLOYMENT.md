@@ -35,3 +35,11 @@ dotnet build $client --no-restore -m:1 -f net10.0-android
 ```
 
 Use a reachable HTTPS backend with trusted certificate on the target. Device localhost refers to the device. Verify login, sync, process restart, airplane mode, cached history, denied writes, reconnect, logout and account switching. See [test limits](TESTING_REPORT.md) before claiming runtime support.
+
+## Verification environment
+
+The Windows check used an existing registered package with staged assets. Launch the registered app from Windows or Visual Studio. Running the loose executable outside package identity produced COM error 0x80040154 on this host.
+
+The Android Debug build produced a signed APK. To continue on a phone, tap **Build number** seven times in **Settings ? About phone** (under **Software information** on Samsung). Enable **USB debugging** in **Developer options**, connect a data cable, unlock the phone and approve the computer fingerprint. Confirm that Android SDK platform tools report an authorized device with adb devices. Select that device in Visual Studio and configure a reachable, trusted HTTPS API in the signed-out app.
+
+Windows had WSL 2.6.1 with default version 2 and an active hypervisor. Docker Desktop was unavailable. Before installing the [WSL 2 backend](https://docs.docker.com/desktop/setup/install/windows-install/), confirm virtualization, SLAT, memory and storage headroom for the engine and image layers. Static Compose inspection does not establish container health.

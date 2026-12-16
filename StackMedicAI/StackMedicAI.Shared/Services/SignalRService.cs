@@ -40,7 +40,12 @@ public sealed class SignalRService(ITokenStorage tokens, HttpClient http, Device
             }).WithAutomaticReconnect().Build();
             next.Reconnecting += _ => { StateChanged?.Invoke(HubConnectionState.Reconnecting); return Task.CompletedTask; };
             next.Reconnected += _ => { if (connection != next || session.Offline) return Task.CompletedTask; session.RequestRefresh(); StateChanged?.Invoke(HubConnectionState.Connected); Changed?.Invoke(); return Task.CompletedTask; };
-            next.Closed += _ => { StateChanged?.Invoke(HubConnectionState.Disconnected); return Task.CompletedTask; };
+            next.Closed += _ =>
+            {
+                // Explicit shutdown detaches the connection and publishes its own final state.
+                if (connection == next) StateChanged?.Invoke(HubConnectionState.Disconnected);
+                return Task.CompletedTask;
+            };
             next.On<TestResultDto>("ApiTestCompleted", result => { if (connection == next && !session.Offline) { TestCompleted?.Invoke(result); session.RequestRefresh(); } });
             next.On<NotificationDto>("NotificationReceived", notification =>
             {
@@ -73,8 +78,10 @@ public sealed class SignalRService(ITokenStorage tokens, HttpClient http, Device
         {
             var previous = connection;
             connection = null;
-            if (previous != null) await previous.DisposeAsync();
-            StateChanged?.Invoke(HubConnectionState.Disconnected);
+            if (previous == null) return;
+            var notify = previous.State != HubConnectionState.Disconnected;
+            await previous.DisposeAsync();
+            if (notify) StateChanged?.Invoke(HubConnectionState.Disconnected);
         }
         catch (Exception) { /* Local sign-out and offline access must complete even if transport shutdown fails. */ }
         finally { gate.Release(); }

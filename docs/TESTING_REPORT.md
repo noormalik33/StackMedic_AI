@@ -33,7 +33,7 @@ The local Development hosts used existing User Secrets, a temporary five-connect
 | Notifications | Mark-all returned 204. Chrome showed both failure and recovery messages with zero unread |
 | SignalR | Two authenticated .NET clients used the actual monitoring hub. Owner saw NotificationReceived and ApiTestCompleted on failure, disconnected and established a new connection, then received both events on recovery. The other Developer received neither pair during the observation windows |
 
-A deliberate client reconnect proves delivery on a new live connection. Phase 8B separately forced automatic reconnect using a synthetic identity and the real hub. Automatic recovery during a real network outage and simultaneous physical-device delivery remain unverified.
+A deliberate client reconnect proves delivery on a new live connection. Phase 8B separately forced automatic reconnect using a synthetic identity and the real hub. The later scoped interruption checks are recorded below. Physical-device delivery remains unverified.
 
 The first two unsuccessful registrations left no matching accounts. For the successful workflow, the probe selected generated test emails and the exact synthetic full name. Its cleanup transaction committed for three accounts, four role links, two alerts, one diagnostic, one incident, two runs and the remaining project and endpoint. The first CRUD pair had already been deleted by the API.
 
@@ -55,8 +55,27 @@ Phase 8B verified live Gemini, Semantic Kernel and RAG with approved citations. 
 
 ## Native and deployment boundaries
 
-- Phase 8C Debug builds succeeded on Windows and Android with zero warnings or errors. The prior Windows package needed 59 Web assets staged from the app recipe. The observed client displayed authenticated cached results, offline controls and refreshed online. The current favicon, title and CSS changes have not been repackaged for native targets.
-- The 15 isolated SQLite checks passed using the real storage services and a SecureStorage substitute. Native credential persistence after restart, logout and device-specific reconnect remain open.
+- Phase 8C Debug builds succeeded on Windows and Android with zero warnings or errors. The prior Windows package needed 59 Web assets staged from the app recipe. The observed client displayed authenticated cached results, offline controls and refreshed online. The later native builds reused existing paths and staged assets.
+- The 15 isolated SQLite checks passed using the real storage services and a SecureStorage substitute. Windows restart and sign-out were subsequently checked below. Android remains open.
 - The installed Android SDK reported no attached device. The earlier emulator query found no AVD. The signed APK was inspected previously. No Android runtime result is claimed.
 - No Docker CLI or standard Docker Desktop executable was available. Previous static checks covered Compose structure, loopback bindings, non-root configuration, build inputs and health commands. Container builds, startup, reverse proxy and persistence remain unverified.
 - Existing authenticated user sessions were not reused. No destructive tests, migration changes, package installations or device installations were required. No sustained load, token-expiry wait or live scheduled monitoring cycle was attempted.
+
+## Final stabilization
+
+### Build and regression
+
+All nine projects built with cached dependencies using .NET SDK 10.0.401. The test project built the API, Infrastructure, Application and Domain. Web built Shared. DemoAPI and the two MAUI targets built separately. Each build reported zero warnings and errors. After the shared-client change, Web, Shared, Windows and Android built again. The final Sapphire run passed 69 tests in 15 seconds, with zero failed or skipped. The earlier run took 9 seconds. These runs cover the same tests.
+
+The suite includes destination validation, redaction, ownership, caching, incident deduplication, background work and retrieval. The shared UI assembly had a separate live probe. The transitive NuGet check reported no known vulnerable packages for any project against the configured sources. A read-only Supabase check matched the three migration identifiers and returned 22 approved documents and 22 chunks. The earlier column comparison and Phase 8B citation checks remain the evidence for schema detail and Gemini output quality.
+
+### Sessions and recovery
+
+Both existing HTTPS health endpoints returned 200. Two temporary Developers used the existing database. These tests interrupted selected connections without changing system network settings or bypassing certificate checks.
+
+- **Chrome.** Browser offline mode plus a cut to the loopback transport interrupted the Blazor circuit. The reconnect dialog appeared. A controlled 503 had produced two unread items. A 200 recovery occurred while disconnected. After automatic recovery the badge and REST count both showed three, and the inbox showed incident and recovery. Logout returned to sign-in.
+- **Monitoring hub.** The compiled shared client used authenticated connections for both users. Cutting the owner transport triggered Reconnecting and then Connected without a manual reconnect. The next failure and recovery produced two test completions and three unique notification deliveries for the owner. The second client received none. Across both sequences the inbox contained two each of Failure, DiagnosticReady and Recovery.
+- **Shutdown correction.** Explicit disconnect and the transport close handler both published Disconnected. The handler now ignores detached connections and repeated shutdown is a no-op. A second live interruption restored the connection with one refresh. Two disconnect calls followed by disposal produced a single Disconnected event.
+- **Windows MAUI.** Each Developer signed in, reached the dashboard and restored the correct profile after a complete process restart. Neither profile showed the other identity. Both signed out. A further restart remained signed out. During a separate API interruption the app showed a cached project and hid the run action. The badge and project returned online. The original backend address was restored. After retiring the disposable accounts, the next protected action invalidated the active session. Another restart stayed signed out and a read-only SQLite count found zero cache entries. Token expiry by elapsed time was not tested.
+
+See [recovery measurements](PERFORMANCE_REPORT.md#recovery-timings). These checks cover application traffic through a local relay. They do not cover physical network handoffs. The Windows check used package identity and existing staged assets. Android had no connected device or configured emulator. No Android screenshots or runtime evidence were obtained. Docker was unavailable. Static inspection verified matching build stages, loopback ports, dropped capabilities, a non-root user declaration, health checks and empty credential placeholders. Image builds, container logs, service communication and shutdown still require an engine.

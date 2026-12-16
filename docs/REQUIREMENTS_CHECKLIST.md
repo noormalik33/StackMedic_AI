@@ -6,11 +6,11 @@ Reviewed the adjacent StackMedic AI.docx, especially sections 9, 12 and 15. The 
 |---|---|---|
 | REST API | API controllers and Shared API services | Health, authorization, tests and browser workflows |
 | EF Core | AppDbContext, Npgsql repositories and migrations | Phase 8A schema comparisons and live Supabase project and endpoint CRUD |
-| SQLite | MAUI encrypted cached results | 15 isolated checks, simulated credential store |
+| SQLite | MAUI encrypted cached results | 15 earlier isolated checks plus Windows offline project access, session restoration and account switching |
 | Cache | DashboardService, MemoryCacheService and invalidation | Scoped cache tests and prior dashboard timings. No claim of caching every endpoint or knowledge query |
 | Queue | BackgroundQueue and DiagnosticBackgroundWorker | Incident jobs and deduplication tests. Notifications are also delivered directly |
 | Authentication | Identity, JWT, Developer and Admin roles, protected Web cookie | Live login, role denial and cross-owner denial |
-| SignalR | MonitoringHub, subject-based routing and shared client | Live owner delivery, explicit reconnect and two-user isolation. Automatic reconnect tested in isolation |
+| SignalR | MonitoringHub, subject-based routing and shared client | Live two-user isolation, automatic hub reconnect and browser circuit recovery under scoped transport loss |
 | Semantic Kernel and RAG | DiagnosticAgent, DocumentIndexer and retrieval service | Phase 8B live generation and approved citation checks |
 | Docker | Dockerfiles and compose.yaml | Static review only. Engine unavailable |
 | Automated testing | StackMedicAI.Tests xUnit suite | 69 passed on the current Sapphire output |

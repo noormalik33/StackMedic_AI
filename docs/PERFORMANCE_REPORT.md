@@ -67,3 +67,15 @@ Earlier connection setup took 5694. Earlier same-snapshot dashboard SQL improvem
 Connection setup dominates repeated reads. Initial probes also encountered EOF, I/O and timeouts. Two registration attempts returned HTTP 400 after 32905 and 14428. Both accounts were confirmed absent. The successful pooled run followed network recovery and a warm-up call. Pooling alone cannot be credited for that recovery.
 
 The stored connection configuration disables client pooling. AuthController now opens one scoped relational connection per valid action and closes it in a finally block. This avoids repeated handshakes between Identity operations without changing stored settings, retrying writes or skipping role checks. The temporary pool override was confined to the live workflow run.
+
+## Recovery timings
+
+Each row measures a different recovery condition on the development machine.
+
+| Path | Observation after connectivity returned |
+|---|---|
+| Chrome to Blazor Server | Reconnect dialog closed in 5.42 s after a 23.73 s interruption. |
+| Shared client to monitoring hub | Connected state returned in 7.46 s on the first run and 7.90 s on the post-fix run. |
+| Windows MAUI | Unread badge returned in 14.41 s after access to the API resumed. |
+
+The browser and native paths used the running development services. The shared client check used the compiled library. These individual observations do not establish a performance baseline. See the [testing report](TESTING_REPORT.md#final-stabilization).

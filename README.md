@@ -217,7 +217,7 @@ docker compose --profile demo stop
 
 ## Evidence
 
-These are **previous measurements** from the project reports. Publication did not rerun them.
+The table records historical phase results. The [final verification](docs/TESTING_REPORT.md#final-stabilization) covers the later builds, 69 passing tests, Windows session restoration and recovery after interrupted connections.
 
 | Evidence | Recorded observation |
 |---|---|
@@ -230,8 +230,8 @@ These are **previous measurements** from the project reports. Publication did no
 
 ## Limitations
 
-- Android runtime, Docker installation and execution, native SecureStorage persistence after restart, automatic SignalR recovery during network loss, and final regression and build verification remain deferred.
-- The earlier Windows package needed manual Web asset staging. Subsequent UI changes have yet to be repackaged. Browser offline caching of API results is outside the current design.
+- Android device execution and Docker deployment remain unverified. Windows persistence and automatic recovery were exercised on the development machine. Physical network handoffs remain untested.
+- Windows verification used an existing package registration and previously staged Web assets. A clean installation on another machine remains unverified. Browser offline caching of API results is outside the current design.
 - Process-local queues, caches and worker guards need coordination before multi-instance use. Sustained load and a live scheduled monitoring cycle remain unverified. Seven legacy embeddings have unknown provenance.
 - The separate university grading PDF was unavailable. The checklist reflects available project materials. Production readiness and complete cross-platform validation remain open.
 
