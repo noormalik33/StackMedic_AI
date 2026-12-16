@@ -1,0 +1,69 @@
+@page "/admin/knowledge"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize(Roles = "Admin")]
+@using StackMedicAI.Application.DTOs
+@inject StackMedicAI.Shared.Services.ApiClient Api
+
+<h1>Knowledge base</h1>
+@if (counts != null)
+{
+    <p>@counts.Documents documents · @counts.Chunks chunks · @counts.Embeddings stored embeddings</p>
+}
+<button disabled="@busy" @onclick="() => Load(page)">Refresh</button>
+@if (busy) { <LoadingState Label="@(indexing ? "Indexing approved content…" : "Loading documents…")" /> }
+@if (error != null) { <p role="alert">@error</p> }
+@if (message != null) { <p role="status">@message</p> }
+@if (!busy && error == null && rows.Count == 0) { <p>No documents on this page.</p> }
+@foreach (var doc in rows.Take(20))
+{
+    <article class="sm-panel" @key="doc.Id">
+        <h2>@doc.Title</h2>
+        @if (Uri.TryCreate(doc.SourceUrl, UriKind.Absolute, out var url) && url.Scheme is "https" or "http" && url.UserInfo.Length == 0)
+        {
+            <a href="@url.AbsoluteUri" target="_blank" rel="noopener noreferrer">@doc.SourceUrl</a>
+        }
+        else { <span>Source URL unavailable</span> }
+        <p><StatusPill Value="@(doc.Approved ? "Approved" : "Pending")" /> ·
+            @(doc.Chunks == 0 ? "Not indexed" : doc.Embeddings == doc.Chunks ? "Indexed" : "Incomplete index")</p>
+        <p>@doc.Chunks @(doc.Chunks == 1 ? "chunk" : "chunks") · @doc.Embeddings @(doc.Embeddings == 1 ? "stored embedding" : "stored embeddings")</p>
+        <ConfirmAction Style="quiet" Disabled="@(busy || !doc.Approved)" Label="@(doc.Chunks > 0 ? "Reindex" : "Index")" Message="@($"Generate embeddings for {doc.Title}? Existing chunks will be replaced on success.")" Confirm="() => Index(doc)" />
+    </article>
+}
+<button disabled="@(busy || page == 0)" @onclick="() => Load(page - 1)">Previous</button>
+Page @(page + 1)
+<button disabled="@(busy || rows.Count <= 20)" @onclick="() => Load(page + 1)">Next</button>
+
+@code {
+    [CascadingParameter] public Action<string>? Notify { get; set; }
+    private List<DocumentRow> rows = [];
+    private SystemCounts? counts;
+    private int page;
+    private bool busy, indexing;
+    private string? error, message;
+    protected override Task OnInitializedAsync() => Load(0);
+    private async Task Load(int number)
+    {
+        busy = true;
+        error = message = null;
+        try
+        {
+            rows = await Api.GetAsync<List<DocumentRow>>($"api/admin/knowledge?page={number}");
+            page = number;
+            counts = (await Api.GetAsync<DashboardDto>("api/admin/dashboard")).System;
+        }
+        catch { rows.Clear(); counts = null; error = "Knowledge base unavailable. Check your admin session and retry."; }
+        finally { busy = false; }
+    }
+    private async Task Index(DocumentRow doc)
+    {
+        busy = indexing = true;
+        error = message = null;
+        try
+        {
+            await Api.SendAsync(HttpMethod.Post, $"api/admin/knowledge/{doc.Id}/index");
+            await Load(page);
+            message = $"Indexed {doc.Title}."; Notify?.Invoke(message);
+        }
+        catch { error = "Indexing could not be confirmed. Refresh and check approval and embedding service availability."; }
+        finally { busy = indexing = false; }
+    }
+}

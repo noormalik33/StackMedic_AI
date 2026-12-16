@@ -1,0 +1,1 @@
+using StackMedicAI.Infrastructure.ApiTesting; namespace StackMedicAI.Tests.UnitTests.Domain; public class ApiValidationTests { [Fact] public void RejectsInvalidScheme()=>Assert.Throws<InvalidOperationException>(()=>SafeUrlValidator.Validate("file:///etc/passwd")); }

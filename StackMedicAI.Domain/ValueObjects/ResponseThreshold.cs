@@ -1,0 +1,1 @@
+namespace StackMedicAI.Domain.ValueObjects; public sealed record ResponseThreshold { public int Milliseconds {get;} public ResponseThreshold(int milliseconds) { if(milliseconds<1) throw new ArgumentOutOfRangeException(nameof(milliseconds)); Milliseconds=milliseconds; } }

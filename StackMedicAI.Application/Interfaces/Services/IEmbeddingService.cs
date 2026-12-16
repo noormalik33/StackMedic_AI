@@ -1,0 +1,1 @@
+using StackMedicAI.Domain.Entities; using StackMedicAI.Application.DTOs; namespace StackMedicAI.Application.Interfaces.Services; public interface IEmbeddingService { string Model => ""; Task<float[]> EmbedAsync(string text,CancellationToken ct=default); }

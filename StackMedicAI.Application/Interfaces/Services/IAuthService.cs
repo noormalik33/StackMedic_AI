@@ -1,0 +1,1 @@
+using StackMedicAI.Domain.Entities; using StackMedicAI.Application.DTOs; namespace StackMedicAI.Application.Interfaces.Services; public interface IAuthService { Task<AuthResponse> LoginAsync(LoginRequest request); Task RegisterAsync(RegisterRequest request); }

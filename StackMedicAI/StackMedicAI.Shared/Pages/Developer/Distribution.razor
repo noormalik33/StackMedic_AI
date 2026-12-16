@@ -1,0 +1,39 @@
+<section class="sm-panel distribution">
+    <h2>@Title</h2>
+    <div class="ringwrap">
+        <div class="ring" style="@Gradient" aria-hidden="true"><div><strong>@Total.ToString("N0")</strong><small>Total</small></div></div>
+        <div class="legend">
+            @foreach (var item in Items)
+            {
+                <div title="@(Total > 0 ? $"{100d * item.Count / Total:0.#}%" : "No samples")">
+                    <i style="background:var(--@Color(item.Label))"></i>@item.Label<strong>@item.Count.ToString("N0")</strong>
+                </div>
+            }
+        </div>
+    </div>
+    @if (Total == 0) { <small>No records yet</small> }
+</section>
+@code {
+    [Parameter] public string Title { get; set; } = "";
+    [Parameter] public (string Label, int Count)[] Items { get; set; } = [];
+    private int Total => Items.Sum(x => x.Count);
+    private static string Color(string label) => label switch {
+        "Passed" or "Completed" or "Manual" => "ok", "Automatic" or "Processing" => "blue", "Failed" or "Critical" => "bad", "Major" => "blue", "Warning" => "warn", _ => "dim"
+    };
+    private string Gradient
+    {
+        get
+        {
+            if (Total == 0) return "background:var(--soft)";
+            var stops = new List<string>();
+            double start = 0;
+            foreach (var item in Items)
+            {
+                var end = start + 100d * item.Count / Total;
+                stops.Add(FormattableString.Invariant($"var(--{Color(item.Label)}) {start:0.###}% {end:0.###}%"));
+                start = end;
+            }
+            return $"background:conic-gradient({string.Join(",",stops)})";
+        }
+    }
+}

@@ -1,0 +1,1 @@
+using StackMedicAI.Shared.Services; namespace StackMedicAI.Services; public class FormFactor:IFormFactor { public string GetFormFactor()=>DeviceInfo.Idiom.ToString(); public string GetPlatform()=>DeviceInfo.Platform.ToString(); }

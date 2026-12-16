@@ -1,0 +1,1 @@
+using StackMedicAI.Infrastructure.ApiTesting; namespace StackMedicAI.Tests.UnitTests.AI; public class ErrorClassificationTests { [Fact] public void ClassifyUnauthorized()=>Assert.Contains("Auth",ResponseAnalyzer.Classify(401),StringComparison.OrdinalIgnoreCase); }

@@ -1,0 +1,43 @@
+<svg class="glyph" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="@Shape" /></svg>
+@code {
+    [Parameter] public string Name { get; set; } = "";
+    private string Shape => Name switch
+    {
+        "grid" => "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
+        "folder" => "M3 6a2 2 0 0 1 2-2h5l2 3h9v12H3zM3 10h18",
+        "nodes" => "M3 3h6v6H3zM15 15h6v6h-6zM6 9v7q0 2 2 2h7M15 6h6m-3-3v6",
+        "play" => "M5 3l15 9-15 9z",
+        "history" => "M3 11a9 9 0 1 1 2 7M3 4v7h6m3-4v5l4 2",
+        "pulse" => "M2 12h5l3-9 4 18 3-9h5",
+        "alert" => "M12 3L2 20h20zM12 9v4m0 3v.2",
+        "spark" => "M10 4Q10 12 2 13Q10 14 10 22Q11 14 18 13Q11 12 10 4ZM19 2v6m-3-3h6",
+        "chat" => "M4 4h16v13H9l-5 4zM8 9h8M8 13h4",
+        "book" => "M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14",
+        "bell" => "M5 11a7 7 0 0 1 14 0v3l2 3H3l2-3zM10 20q2 3 4 0",
+        "user" => "M8 8a4 4 0 1 0 8 0 4 4 0 1 0-8 0M4 21a8 7 0 0 1 16 0",
+        "menu" => "M3 5h18v14H3zM9 5v14",
+        "sun" => "M7 12a5 5 0 1 0 10 0 5 5 0 1 0-10 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1",
+        "check" => "M4 12l5 5 11-11",
+        "plus" => "M5 12h14M12 5v14",
+        "clock" => "M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0M12 6v6l4 2",
+        "gear" => "M4 6h16M4 12h16M4 18h16M8 4v4m8 2v4m-7 2v4",
+        "chart" => "M4 20V9m6 11V4m6 16v-7m5 7V7",
+        "refresh" => "M4 11a8 8 0 0 1 15-3l1 2m0-6v6h-6m6 3a8 8 0 0 1-15 3l-1-2m0 6v-6h6",
+        "arrow" => "M5 12h14m-6-6 6 6-6 6",
+        "close" => "M5 5l14 14M5 19 19 5",
+        "moon" => "M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11Z",
+        "logout" => "M10 4H4v16h6m-1-8h12m-5-5 5 5-5 5",
+        "save" => "M4 3h13l4 4v14H3V3zM7 3v6h9V3M7 21v-8h10v8",
+        "edit" => "M4 16L16 4l4 4L8 20H4zM13 7l4 4",
+        "trash" => "M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7",
+        "search" => "M3 10a7 7 0 1 0 14 0 7 7 0 1 0-14 0m12 5 6 6",
+        "filter" => "M3 5h18M6 12h12M9 19h6",
+        "copy" => "M9 9h12v12H9zM5 15H3V3h12v2",
+        "eye" => "M2 12Q12 -3 22 12Q12 27 2 12ZM9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0",
+        "code" => "M7 7l-5 5 5 5m10-10 5 5-5 5M14 4l-4 16",
+        "users" => "M5 8a4 4 0 1 0 8 0 4 4 0 1 0-8 0M2 21a7 7 0 0 1 14 0M17 4a4 4 0 0 1 0 8m1 3q4 1 4 6",
+        "expand" => "M5 9l7 7 7-7",
+        "shield" => "M12 2L3 6v6q1 7 9 10 8-3 9-10V6zM8 12l3 3 5-6",
+        _ => "M4 12h16"
+    };
+}

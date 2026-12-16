@@ -1,0 +1,19 @@
+@inject IJSRuntime JS
+<button type="button" class="@Style" disabled="@(Disabled || DeviceState.Offline)" @onclick="Open">@if (Label.StartsWith("Delete")) { <Glyph Name="trash" /> }@Label</button>
+<dialog @ref="modal" aria-labelledby="@id">
+    <h2 id="@id">@Label</h2><p>@Message</p>
+    <div class="tools"><button type="button" autofocus class="quiet" @onclick="Close">Cancel</button>
+    <button type="button" class="@Style" disabled="@(Disabled || DeviceState.Offline)" @onclick="Accept">@Label</button></div>
+</dialog>
+@code {
+    private ElementReference modal;
+    private readonly string id = "confirm-" + Guid.NewGuid();
+    [Parameter] public string Label { get; set; } = "Delete";
+    [Parameter] public string Message { get; set; } = "";
+    [Parameter] public string Style { get; set; } = "danger";
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public EventCallback Confirm { get; set; }
+    private async Task Open() => await JS.InvokeVoidAsync("sm.dialog", modal, true);
+    private async Task Close() => await JS.InvokeVoidAsync("sm.dialog", modal, false);
+    private async Task Accept() { await Close(); if (!Disabled) await Confirm.InvokeAsync(); }
+}

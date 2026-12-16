@@ -1,0 +1,50 @@
+[
+  {
+    "url": "https://httpbin.org/status/200",
+    "expectedStatus": 200,
+    "observedStatus": 200,
+    "expectedPass": true
+  },
+  {
+    "url": "https://httpbin.org/status/400",
+    "expectedStatus": 200,
+    "observedStatus": 400,
+    "expectedPass": false
+  },
+  {
+    "url": "https://httpbin.org/status/401",
+    "expectedStatus": 200,
+    "observedStatus": 401,
+    "expectedPass": false
+  },
+  {
+    "url": "https://httpbin.org/status/403",
+    "expectedStatus": 200,
+    "observedStatus": 403,
+    "expectedPass": false
+  },
+  {
+    "url": "https://httpbin.org/status/404",
+    "expectedStatus": 200,
+    "observedStatus": 404,
+    "expectedPass": false
+  },
+  {
+    "url": "https://httpbin.org/status/429",
+    "expectedStatus": 200,
+    "observedStatus": 429,
+    "expectedPass": false
+  },
+  {
+    "url": "https://httpbin.org/status/500",
+    "expectedStatus": 200,
+    "observedStatus": 500,
+    "expectedPass": false
+  },
+  {
+    "url": "https://httpbin.org/status/503",
+    "expectedStatus": 200,
+    "observedStatus": 503,
+    "expectedPass": false
+  }
+]

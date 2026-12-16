@@ -1,0 +1,36 @@
+@using StackMedicAI.Shared.Pages.Developer
+@using Microsoft.AspNetCore.Components.Authorization
+@implements IDisposable
+@if (DeviceState.Network.IsDevice)
+{
+    <div class="connection" aria-live="polite">
+        @if (DeviceState.Offline)
+        {
+            <StatusPill Value="Offline read-only" />
+            <span>@(DeviceState.Network.Checking ? "Checking API…" : "Saved data may be stale. Live actions are disabled.")</span>
+            @if (DeviceState.CachedAt is { } at)
+            {
+                <span>Oldest snapshot used <LocalTimes><LocalTimestamp Value="at.UtcDateTime" /></LocalTimes></span>
+            }
+            <button class="quiet" disabled="@DeviceState.Network.Checking" @onclick="DeviceState.Network.Retry">Reconnect</button>
+        }
+        else
+        {
+            <StatusPill Value="Online" />
+            @if (DeviceState.Syncing) { <span>Updating offline data…</span> }
+            else if (DeviceState.Failed) { <span>Offline copies may be incomplete.</span> }
+            @if (DeviceState.LastSync is { } synced)
+            {
+                <span>All snapshots updated since <LocalTimes><LocalTimestamp Value="synced.UtcDateTime" /></LocalTimes></span>
+            }
+            <AuthorizeView Roles="Developer">
+                <button class="quiet" disabled="@DeviceState.Syncing" @onclick="DeviceState.RequestRefresh">Sync offline data</button>
+            </AuthorizeView>
+        }
+    </div>
+}
+@code {
+    protected override void OnInitialized() => DeviceState.Changed += Render;
+    private void Render() => _ = InvokeAsync(StateHasChanged);
+    public void Dispose() => DeviceState.Changed -= Render;
+}

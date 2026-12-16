@@ -1,0 +1,1 @@
+using StackMedicAI.Domain.Entities; using StackMedicAI.Application.DTOs; namespace StackMedicAI.Application.Interfaces.Services; public interface IMonitoringService { Task<ApiTestRun> CheckAsync(ApiEndpoint endpoint,CancellationToken ct=default); }

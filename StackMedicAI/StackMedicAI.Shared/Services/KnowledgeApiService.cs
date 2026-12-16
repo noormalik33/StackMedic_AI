@@ -1,0 +1,1 @@
+using StackMedicAI.Application.DTOs; namespace StackMedicAI.Shared.Services; public class KnowledgeApiService(ApiClient api) { public Task<List<KnowledgeDto>> ListAsync()=>api.GetAsync<List<KnowledgeDto>>("api/knowledge/documents");  }

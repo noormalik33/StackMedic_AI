@@ -1,0 +1,87 @@
+@attribute [Microsoft.AspNetCore.Authorization.Authorize(Roles = "Developer")]
+@using Microsoft.AspNetCore.Components
+@using StackMedicAI.Application.DTOs
+@using StackMedicAI.Shared.Services
+@implements IDisposable
+@page "/monitoring"
+@inject MonitoringApiService Api
+@inject SignalRService Realtime
+<div class="head"><h1>Monitoring</h1><button class="quiet" @onclick="LoadAsync" disabled="@(loading || saving.Count > 0)"><Glyph Name="refresh" /> Refresh</button></div>
+<p>Automatic checks support GET and HEAD endpoints. Health reflects the latest available test in history.</p>
+@if (!string.IsNullOrWhiteSpace(error)) { <p role="alert">@error</p> }
+@if (loading) { <LoadingState /> }
+else if (items.Count == 0) { <p class="sm-panel">No endpoints available. <a href="/register-endpoint">Register endpoint</a></p> }
+else {
+    <LocalTimes>
+        <div class="sm-grid">
+        @foreach (var item in items)
+        {
+            var supported = item.HttpMethod is "GET" or "HEAD";
+            <article class="sm-panel">
+                <div class="between"><span class="verb">@item.HttpMethod</span><StatusPill Value="@(item.MonitoringEnabled ? "Enabled" : "Disabled")" /></div>
+                <h2>@item.Name</h2><p>@item.Url</p>
+                @if (last.TryGetValue(item.Id,out var test)) {
+                    <div class="tools">Latest test <StatusPill Value="@(test.IsPassed ? "Healthy" : test.ErrorCategory == "Latency" ? "Degraded" : "Failed")" /> @test.ResponseTimeMs ms</div>
+                } else { <p>Health unknown · No latest result</p> }
+                <p class="sm-run-meta">Last check <LocalTimestamp Value="item.LastMonitoredAt" /></p>
+                @if (supported || item.MonitoringEnabled)
+                {
+                    <label>Interval (seconds)<input type="number" min="30" max="86400" disabled="@DeviceState.Offline" @bind="intervals[item.Id]" /></label>
+                    <div class="tools"><button class="quiet" @onclick="() => ConfigureAsync(item)" disabled="@(DeviceState.Offline || saving.Contains(item.Id))">@(item.MonitoringEnabled ? "Disable" : "Enable") monitoring</button>
+                    @if(item.MonitoringEnabled && intervals[item.Id] != item.MonitoringIntervalSeconds)
+                    { <button @onclick="() => ConfigureAsync(item,true)" disabled="@(DeviceState.Offline || saving.Contains(item.Id))">Save interval</button> }</div>
+                } else { <p>Manual testing only</p> }
+            </article>
+        }
+        </div>
+    </LocalTimes>
+}
+@code {
+    [Inject] private TestingApiService Tests { get; set; } = default!;
+    [CascadingParameter] public Action<string>? Notify { get; set; }
+    private Dictionary<Guid,TestResultDto> last = [];
+    private List<EndpointDto> items = [];
+    private Dictionary<Guid, int> intervals = [];
+    private HashSet<Guid> saving = [];
+    private bool loading = true;
+    private string error = "";
+    protected override async Task OnInitializedAsync() { Realtime.TestCompleted += OnTestCompleted; await LoadAsync(); }
+
+    private int loadVersion;
+    private async Task LoadAsync()
+    {
+        var version = ++loadVersion;
+        loading = true;
+        error = "";
+        try
+        {
+            var endpoints = await Api.ListAsync();
+            Dictionary<Guid,TestResultDto> latest = [];
+            try { latest = (await Tests.LatestAsync(DeviceState.Network.IsDevice)).OrderByDescending(x => x.CreatedAt).DistinctBy(x => x.EndpointId).ToDictionary(x => x.EndpointId); }
+            catch { /* Monitoring remains available without history. */ }
+            if (version != loadVersion) return;
+            items = endpoints; last = latest;
+            intervals = endpoints.ToDictionary(item => item.Id, item => item.MonitoringIntervalSeconds);
+        }
+        catch (Exception)
+        {
+            if (version == loadVersion) error = "Could not load monitoring. Try again.";
+        }
+        finally
+        {
+            if (version == loadVersion) loading = false;
+        }
+    }
+
+    private async Task ConfigureAsync(EndpointDto item, bool keep = false) { if (intervals[item.Id] is < 30 or > 86400) { error = "Choose an interval of 30 to 86400 seconds."; return; } saving.Add(item.Id); error = ""; try { await Api.ConfigureAsync(item.Id, new MonitoringConfigRequest(keep || !item.MonitoringEnabled, intervals[item.Id])); Notify?.Invoke("Monitoring updated."); await LoadAsync(); } catch (Exception ex) { error = ex.Message; } finally { saving.Remove(item.Id); } }
+    private void OnTestCompleted(TestResultDto result) { _ = InvokeAsync(async () => {
+        last[result.EndpointId] = result;
+        try {
+            var refreshed = await Api.ListAsync();
+            foreach (var x in refreshed) intervals.TryAdd(x.Id, x.MonitoringIntervalSeconds);
+            items = refreshed;
+        } catch { error = "Live refresh unavailable. Refresh to retry."; }
+        StateHasChanged();
+    }); }
+    public void Dispose() { loadVersion++; Realtime.TestCompleted -= OnTestCompleted; }
+}

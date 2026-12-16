@@ -1,0 +1,98 @@
+@using StackMedicAI.Shared.Services
+@using StackMedicAI.Shared.Interfaces
+@implements IDisposable
+@inject IOfflineSyncService Sync
+@inject ITokenStorage Tokens
+@inject SignalRService Live
+@inject CustomAuthStateProvider Auth
+@inject NavigationManager Nav
+
+@code {
+    private readonly CancellationTokenSource stop = new();
+    private bool running, pending, disposed;
+    private long nextSync;
+
+    protected override void OnInitialized()
+    {
+        DeviceState.ModeChanged += Transition;
+        DeviceState.RefreshRequested += Schedule;
+        DeviceState.Rejected += Invalid;
+        _ = Observe(stop.Token);
+        Transition();
+    }
+
+    private async Task Observe(CancellationToken ct)
+    {
+        try
+        {
+            using var timer = new PeriodicTimer(TimeSpan.FromSeconds(10));
+            do
+            {
+                if (!DeviceState.Network.Active) continue;
+                var token = await Tokens.GetAsync();
+                if (token != null)
+                {
+                    var user = CustomAuthStateProvider.Read(token);
+                    if (!user.Identity!.IsAuthenticated) await DeviceState.ClearAsync(token);
+                    else if (user.IsInRole("Developer") && DeviceState.Network.IsOnline && Live.Disconnected)
+                        _ = Live.TryConnectAsync();
+                }
+            }
+            while (await timer.WaitForNextTickAsync(ct));
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+    }
+
+    private void Invalid() => _ = InvokeAsync(async () =>
+    {
+        Auth.Refresh();
+        await Live.DisconnectAsync();
+        if (!disposed) Nav.NavigateTo("/login?error=session", replace: true);
+    });
+
+    private void Transition() => _ = InvokeAsync(async () =>
+    {
+        nextSync = 0;
+        if (DeviceState.Offline) await Live.DisconnectAsync();
+        else Schedule();
+    });
+
+    private void Schedule() => _ = InvokeAsync(async () =>
+    {
+        if (disposed || DeviceState.Offline) return;
+        pending = true;
+        if (running) return;
+        running = true;
+        try
+        {
+            while (pending && !disposed && !DeviceState.Offline)
+            {
+                pending = false;
+                using var refresh = CancellationTokenSource.CreateLinkedTokenSource(stop.Token, DeviceState.Lifetime);
+                try
+                {
+                    await Task.Delay(TimeSpan.FromMilliseconds(Math.Max(850, nextSync - Environment.TickCount64)), refresh.Token);
+                    pending = false;
+                    if (!CustomAuthStateProvider.Read(await Tokens.GetAsync()).IsInRole("Developer")) continue;
+                    refresh.Token.ThrowIfCancellationRequested();
+                    _ = Live.TryConnectAsync();
+                    await Sync.RefreshAsync(refresh.Token);
+                    nextSync = Environment.TickCount64 + 12000;
+                }
+                catch (OperationCanceledException) when (refresh.IsCancellationRequested) { }
+                catch { DeviceState.Progress(false, true); }
+            }
+        }
+        finally { running = false; }
+    });
+
+    public void Dispose()
+    {
+        disposed = true;
+        DeviceState.ModeChanged -= Transition;
+        DeviceState.RefreshRequested -= Schedule;
+        DeviceState.Rejected -= Invalid;
+        stop.Cancel();
+        stop.Dispose();
+    }
+}

@@ -1,0 +1,1 @@
+using Microsoft.SemanticKernel; using System.ComponentModel; using StackMedicAI.Infrastructure.ApiTesting; namespace StackMedicAI.Infrastructure.AI.Plugins; public class ApiDiagnosticPlugin { [KernelFunction,Description("Classify an observed HTTP status code")] public string Classify(int status)=>ResponseAnalyzer.Classify(status); }

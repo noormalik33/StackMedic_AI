@@ -1,0 +1,1 @@
+using Microsoft.SemanticKernel; using System.ComponentModel; namespace StackMedicAI.Infrastructure.AI.Plugins; public class PerformancePlugin { [KernelFunction,Description("Compare measured latency against threshold")] public string Compare(long milliseconds,int threshold)=>milliseconds>threshold?"Above threshold":"Within threshold"; }

@@ -1,0 +1,20 @@
+@page "/Error"
+@using System.Diagnostics
+
+<PageTitle>Request interrupted · StackMedicAI</PageTitle>
+<section class="sm-panel empty">
+    <h1>Request interrupted</h1>
+    <p>We could not finish this request. Check the current state before retrying a change.</p>
+    @if (ShowRequestId) { <p>Request ID <code>@RequestId</code></p> }
+    <a class="primary" href="/">Return to StackMedicAI</a>
+</section>
+@code{
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
+    private string? RequestId { get; set; }
+    private bool ShowRequestId => !string.IsNullOrEmpty(RequestId);
+
+    protected override void OnInitialized() =>
+        RequestId = Activity.Current?.Id ?? HttpContext?.TraceIdentifier;
+}

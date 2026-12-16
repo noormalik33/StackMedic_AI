@@ -1,0 +1,21 @@
+@using Microsoft.AspNetCore.SignalR.Client
+@inject StackMedicAI.Shared.Services.SignalRService Live
+@implements IDisposable
+<span class="live-badge" title="@Description" aria-label="@Description"><Glyph Name="pulse" /><span>@Description</span></span>
+@code {
+    private HubConnectionState state;
+    private string Description => state switch
+    {
+        HubConnectionState.Connected => "Live updates",
+        HubConnectionState.Reconnecting => "Reconnecting",
+        HubConnectionState.Connecting => "Connecting",
+        _ => "Live updates off"
+    };
+    protected override void OnInitialized()
+    {
+        state = Live.Disconnected ? HubConnectionState.Disconnected : HubConnectionState.Connected;
+        Live.StateChanged += Update;
+    }
+    private void Update(HubConnectionState value) => _ = InvokeAsync(() => { state = value; StateHasChanged(); });
+    public void Dispose() => Live.StateChanged -= Update;
+}

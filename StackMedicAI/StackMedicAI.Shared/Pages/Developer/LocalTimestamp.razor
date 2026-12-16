@@ -1,0 +1,14 @@
+@if (Value is { } date && date != default)
+{
+    var utc = new DateTimeOffset(DateTime.SpecifyKind(date, DateTimeKind.Utc));
+    <time datetime="@utc.ToString("O")">@TimeZoneInfo.ConvertTime(utc, Zone).ToString("dd MMM yyyy, HH:mm:ss 'UTC'zzz")</time>
+}
+else
+{
+    <span>Time unavailable</span>
+}
+
+@code {
+    [CascadingParameter] public TimeZoneInfo Zone { get; set; } = TimeZoneInfo.Utc;
+    [Parameter] public DateTime? Value { get; set; }
+}

@@ -1,0 +1,41 @@
+@inject NavigationManager Navigation
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <base href="/" />
+    <script src="_content/StackMedicAI.Shared/shell.js"></script>
+
+    <ResourcePreloader />
+
+    <link rel="stylesheet" href="StackMedicAI.Web.styles.css" />
+
+    <ImportMap />
+
+    <link rel="icon" type="image/svg+xml" href="/_content/StackMedicAI.Shared/stackmedic.svg" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+
+    <HeadOutlet @rendermode="InteractiveServer" />
+    <link rel="stylesheet" href="_content/StackMedicAI.Shared/css/stackmedic.css" />
+</head>
+
+<body>
+
+    <StackMedicAI.Web.Components.Routes @rendermode="@(new InteractiveServerRenderMode(prerender: IsPublic))" />
+
+    <div class="boot" role="status"><span></span>Opening workspace…</div>
+    <ReconnectModal />
+
+    <script src="@Assets["_framework/blazor.web.js"]"></script>
+
+
+
+</body>
+
+</html>
+
+@code {
+    private bool IsPublic => Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].Trim('/') is "" or "login";
+}

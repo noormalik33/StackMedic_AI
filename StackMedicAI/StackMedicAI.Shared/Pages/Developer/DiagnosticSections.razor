@@ -1,0 +1,48 @@
+@using StackMedicAI.Application.DTOs
+
+@if (Report.Status == "Completed")
+{
+    <div class="between"><strong>Severity</strong><StatusPill Value="@(Content.Severity ?? "Unavailable")" /></div>
+    @if (Content.ObservedFacts.Count > 0)
+    {
+        <h3>Observed facts</h3>
+        <ul>@foreach (var fact in Content.ObservedFacts) { <li>@fact</li> }</ul>
+    }
+    <h3>Possible causes · hypotheses</h3>
+    @if (Content.PossibleCauses.Count == 0) { <p>No causes recorded.</p> }
+    else { <ul>@foreach (var cause in Content.PossibleCauses) { <li>@cause</li> }</ul> }
+    <h3>Recommended checks</h3>
+    @if (Content.RecommendedSteps.Count == 0) { <p>No solutions recorded.</p> }
+    else { <ol>@foreach (var step in Content.RecommendedSteps) { <li>@step</li> }</ol> }
+    <h3>Verify the result</h3><p>Repeat the saved test after making a change. Compare the status and latency with the original run, then check whether the incident recovered.</p>
+    <h3>Uncertainty</h3>
+    <p class="uncertainty">@(Content.Uncertainty ?? "No uncertainty statement recorded.")</p>
+    <h3>RAG sources</h3>
+    @if (Content.Sources.Count == 0) { <p>No source links available.</p> }
+    else
+    {
+        <ul>
+            @foreach (var source in Content.Sources)
+            {
+                <li><a href="@source" target="_blank" rel="noopener noreferrer">@source</a></li>
+            }
+        </ul>
+    }
+}
+else if (Report.Status == "Failed")
+{
+    <p class="sm-run-fail">@(Report.Analysis is "Generation interrupted." or "Generation timed out." or "Provider temporarily unavailable." ? Report.Analysis : "Diagnostic generation failed.") Wait at least 30 seconds before retrying.</p>
+}
+else if (Report.Status is "Pending" or "Processing")
+{
+    <p>Diagnostic processing is in progress. Refresh to check again.</p>
+}
+else
+{
+    <p>No diagnostic report is available for this incident yet.</p>
+}
+
+@code {
+    [Parameter, EditorRequired] public DiagnosticDto Report { get; set; } = default!;
+    [Parameter, EditorRequired] public DiagnosticContent Content { get; set; } = default!;
+}

@@ -1,0 +1,82 @@
+@using StackMedicAI.Shared.Services
+@implements IDisposable
+@inject SignalRService Realtime
+@inject NotificationApiService Api
+
+<a class="alerts" title="Notifications" aria-label="@(count.HasValue ? $"Notifications, {count} unread" : "Notifications")" href="/notifications"><Glyph Name="bell" />@if (count.HasValue) { <span class="sm-run-badge" aria-live="polite">@count<span class="visually-hidden"> unread</span></span> }</a>
+
+@code {
+    [CascadingParameter] public Action<string>? Notify { get; set; }
+    private int? count;
+    private int version;
+    private bool refreshing, pending;
+    private readonly CancellationTokenSource lifetime = new();
+
+    protected override void OnInitialized()
+    {
+        DeviceState.ModeChanged += Refresh;
+        Realtime.Changed += Refresh;
+        Api.ReadChanged += Refresh;
+        Refresh();
+    }
+
+    protected override Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender) _ = MaintainConnection(lifetime.Token);
+        return Task.CompletedTask;
+    }
+
+    private async Task MaintainConnection(CancellationToken ct)
+    {
+        try
+        {
+            // AutomaticReconnect handles transient disconnects. Also recover from failed initial negotiation.
+            while (!ct.IsCancellationRequested)
+            {
+                if (Realtime.Disconnected) await Realtime.TryConnectAsync();
+                await Task.Delay(TimeSpan.FromSeconds(30), ct);
+            }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+    }
+
+    private void Refresh() => _ = InvokeAsync(async () =>
+    {
+        if (lifetime.IsCancellationRequested) return;
+        if (DeviceState.Offline) { version++; count = null; StateHasChanged(); return; }
+        // Collapse bursts into one trailing read so a later change is never lost.
+        if (refreshing) { pending = true; return; }
+        refreshing = true;
+        try
+        {
+            do
+            {
+                pending = false;
+                await UpdateCount();
+            } while (pending && !lifetime.IsCancellationRequested && !DeviceState.Offline);
+        }
+        finally { refreshing = false; }
+    });
+
+    private async Task UpdateCount()
+    {
+        var request = ++version;
+        int? next;
+        try { next = await Api.UnreadCountAsync(); }
+        catch { next = null; }
+        if (request != version) return;
+        if (count.HasValue && next > count) Notify?.Invoke("New notification received.");
+        count = next;
+        StateHasChanged();
+    }
+
+    public void Dispose()
+    {
+        version++;
+        DeviceState.ModeChanged -= Refresh;
+        Realtime.Changed -= Refresh;
+        Api.ReadChanged -= Refresh;
+        lifetime.Cancel();
+        lifetime.Dispose();
+    }
+}

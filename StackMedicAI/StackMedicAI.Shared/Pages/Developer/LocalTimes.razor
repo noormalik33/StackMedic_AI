@@ -1,0 +1,27 @@
+@inject IJSRuntime JS
+
+<CascadingValue Value="zone">
+    @ChildContent
+</CascadingValue>
+
+@code {
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    private TimeZoneInfo zone = TimeZoneInfo.Utc;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        try
+        {
+            // Interactive Server runs in the host's time zone. Use the browser or MAUI WebView instead.
+            await using var module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/StackMedicAI.Shared/local-time.js");
+            var name = await module.InvokeAsync<string>("timeZone");
+            if (TimeZoneInfo.TryFindSystemTimeZoneById(name, out var local))
+            {
+                zone = local;
+                StateHasChanged();
+            }
+        }
+        catch (JSException) { /* UTC remains explicitly labeled if the WebView is unavailable. */ }
+    }
+}

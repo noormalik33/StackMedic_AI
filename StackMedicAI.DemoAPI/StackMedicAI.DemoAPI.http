@@ -1,0 +1,6 @@
+@StackMedicAI.DemoAPI_HostAddress = http://localhost:5043
+
+GET {{StackMedicAI.DemoAPI_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

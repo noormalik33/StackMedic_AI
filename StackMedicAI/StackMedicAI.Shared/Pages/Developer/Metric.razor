@@ -1,0 +1,11 @@
+<section class="sm-panel metric">
+    <div><Glyph Name="@Icon" /> @Label</div>
+    <strong>@Value</strong>
+    <small>@ChildContent</small>
+</section>
+@code {
+    [Parameter] public string Icon { get; set; } = "pulse";
+    [Parameter] public string Label { get; set; } = "";
+    [Parameter] public string Value { get; set; } = "";
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

@@ -1,0 +1,1 @@
+using StackMedicAI.Domain.Entities; using StackMedicAI.Application.DTOs; namespace StackMedicAI.Application.Interfaces.Services; public interface IApiTestingService { Task<ApiTestRun> RunAsync(ApiEndpoint endpoint,CancellationToken ct=default); }

@@ -1,0 +1,1 @@
+using StackMedicAI.Domain.Entities; using StackMedicAI.Application.Interfaces.Repositories; using StackMedicAI.Infrastructure.Persistence; namespace StackMedicAI.Infrastructure.Repositories; public class TestRunRepository(AppDbContext db):EfRepository<ApiTestRun>(db),ITestRunRepository { }

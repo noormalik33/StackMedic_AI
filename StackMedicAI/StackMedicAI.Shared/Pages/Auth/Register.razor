@@ -1,0 +1,36 @@
+@page "/register"
+@using StackMedicAI.Shared.Services
+@inject AuthApiService Auth
+@inject NavigationManager Nav
+<section class="sm-panel sm-auth">
+    <span class="eyebrow">Developer access</span>
+    <h1>Create account</h1>
+    <p>Set up your API workspace.</p>
+    <BackendSettings />
+    <form @onsubmit="Submit" @onsubmit:preventDefault>
+        <label>Full name<input required autocomplete="name" @bind="fullName" /></label>
+        <label>Email<input required autocomplete="email" type="email" @bind="email" /></label>
+        <label for="register-password">Password</label><span class="secret-field"><input required minlength="8" id="register-password" autocomplete="new-password" type="password" @bind="password" /><button type="button" data-password class="icon" title="Show password" aria-label="Show password" aria-pressed="false"><Glyph Name="eye" /></button></span>
+        <small>Use at least eight characters with uppercase, lowercase, a number and a symbol.</small>
+        <button type="submit" disabled="@(busy || DeviceState.Offline)">@(busy ? "Creating…" : "Create account")</button>
+    </form>
+    @if (error != null) { <p role="alert">@error</p> }
+    <a href="/login">Already registered? Sign in</a>
+</section>
+@implements IDisposable
+@code {
+    protected override void OnInitialized() => DeviceState.ModeChanged += ConnectionChanged;
+    private void ConnectionChanged() => _ = InvokeAsync(StateHasChanged);
+    public void Dispose() => DeviceState.ModeChanged -= ConnectionChanged;
+    private string email = "", password = "", fullName = "";
+    private string? error;
+    private bool busy;
+    private async Task Submit()
+    {
+        if (busy) return;
+        busy = true; error = null;
+        try { await Auth.RegisterAsync(new(fullName.Trim(), email.Trim(), password)); Nav.NavigateTo("/login"); }
+        catch { error = "Registration failed. Check your email and password or sign in if you already have an account."; }
+        finally { busy = false; }
+    }
+}

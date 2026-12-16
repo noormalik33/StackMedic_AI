@@ -1,0 +1,4 @@
+@page "/diagnostic-details"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize(Roles = "Developer")]
+<Diagnostics IncidentId="Incident" />
+@code { [SupplyParameterFromQuery(Name="incidentId")] private Guid? Incident { get; set; } }

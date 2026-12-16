@@ -1,0 +1,164 @@
+@page "/diagnostics/{IncidentId:guid?}"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize(Roles = "Developer")]
+@using StackMedicAI.Application.DTOs
+@using StackMedicAI.Shared.Services
+@implements IDisposable
+@inject DiagnosticApiService Api
+@inject SignalRService Realtime
+@using Microsoft.AspNetCore.Components.Authorization
+
+<h1>AI diagnostics</h1>
+<a href="/ai-assistant">AI assistant</a> · <a href="/knowledge">Knowledge base</a>
+<p>Use these suggestions to investigate the failed request. Verify the cause before making changes.</p>
+@if (IncidentId.HasValue)
+{
+    <p><a href="/test-history">Back to test history</a> · <a href="/diagnostics">All diagnostics</a></p>
+}
+<div class="sm-run-filters">
+    <label>Search<input type="search" placeholder="Project, endpoint, URL, incident" @bind="search" @bind:event="oninput" /></label>
+    <label>Report status
+        <select @bind="status">
+            <option value="">All statuses</option>
+            @foreach (var value in reports.Select(x => x.Report.Status).Distinct()) { <option>@value</option> }
+        </select>
+    </label>
+    <label>Severity
+        <select @bind="severity">
+            <option value="">All severities</option>
+            @foreach (var value in reports.Select(x => x.Content.Severity).OfType<string>().Distinct()) { <option>@value</option> }
+        </select>
+    </label>
+    <button @onclick="Load" disabled="@loading">@(loading ? "Loading…" : "Refresh")</button>
+</div>
+@if (loading)
+{
+    <LoadingState Label="Loading diagnostics…" />
+}
+else if (failed)
+{
+    <p class="sm-panel" role="alert">@(DeviceState.Offline ? "No saved diagnostics for this view. Reconnect to sync." : "Unable to load diagnostics. Refresh to retry.")</p>
+}
+else if (reports.Count == 0)
+{
+    <p class="sm-panel">@(IncidentId.HasValue ? "No accessible incident found for this link." : "No incidents yet. Reports appear here when a failed test opens an incident.")</p>
+}
+else
+{
+    var visible = reports.Where(Matches).ToList();
+    var latest = reports.DistinctBy(x => x.Report.IncidentId).ToHashSet();
+    <p role="status">@visible.Count of @reports.Count entries · Newest first @(reports.Count == 100 && !IncidentId.HasValue ? "· Latest 100 only" : "")</p>
+    @if (visible.Count == 0)
+    {
+        <p class="sm-panel">No reports match these filters. <button @onclick="Clear">Clear filters</button></p>
+    }
+    <PageBar Count="visible.Count" @bind-Page="page" />
+    <LocalTimes>
+        <div class="sm-run-list">
+            @foreach (var row in visible.Skip(Math.Min(page,(visible.Count-1)/10)*10).Take(10))
+            {
+                var item = row.Report;
+                <article class="sm-panel" @key="row">
+                    <RunHeader Run="item.Run" CreatedAt="item.Run?.CreatedAt" StatusCode="item.Run?.StatusCode" Duration="item.Run?.ResponseTimeMs" />
+                    <p>@item.IncidentSummary</p>
+                    <p class="sm-run-meta"><StatusPill Value="@item.Status" />
+                        @if (item.CreatedAt.HasValue) { <span>Report <LocalTimestamp Value="item.CreatedAt" /></span> }
+                    </p>
+                    <DiagnosticSections Report="item" Content="row.Content" />
+                    @if ((item.Status == "Failed" || item.Id == null) && latest.Contains(row))
+                    {
+                        <AuthorizeView Roles="Developer">
+                            <button disabled="@(DeviceState.Offline || retrying.Contains(item.IncidentId))" @onclick="() => Retry(item)">@(item.Id.HasValue ? "Retry diagnostic" : "Request diagnostic")</button>
+                            @if (messages.TryGetValue(item.IncidentId, out var message)) { <p role="status">@message</p> }
+                        </AuthorizeView>
+                    }
+                    <details>
+                        <summary>Incident and test references</summary>
+                        <p>Incident @item.IncidentId · <LocalTimestamp Value="item.IncidentCreatedAt" /></p>
+                        @if (item.Run is { } run)
+                        {
+                            <p>Test run @run.TestRunId</p>
+                            <p>Endpoint @run.EndpointId</p>
+                        }
+                        @if (item.Id.HasValue) { <p>Report @item.Id</p> }
+                    </details>
+                </article>
+            }
+        </div>
+    </LocalTimes>
+}
+
+@code {
+    private int page;
+    [Parameter] public Guid? IncidentId { get; set; }
+    private sealed record Row(DiagnosticDto Report, DiagnosticContent Content);
+    private List<Row> reports = [];
+    private string search = "", severity = "", status = "";
+    private bool loading, failed;
+    private int version;
+
+    private readonly HashSet<Guid> retrying = [];
+    private readonly Dictionary<Guid, string> messages = [];
+
+    private async Task Retry(DiagnosticDto item)
+    {
+        if (!retrying.Add(item.IncidentId)) return;
+        try
+        {
+            if (item.Id is Guid reportId) await Api.RetryAsync(item.IncidentId, reportId);
+            else await Api.GenerateAsync(item.IncidentId);
+            messages[item.IncidentId] = "Request queued. Refresh to check progress.";
+        }
+        catch { messages[item.IncidentId] = "Retry unavailable. Refresh to check the latest attempt."; }
+        finally { retrying.Remove(item.IncidentId); }
+    }
+
+    protected override void OnInitialized() => Realtime.Changed += OnNotification;
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender) await Realtime.TryConnectAsync();
+    }
+
+    protected override Task OnParametersSetAsync()
+    {
+        Clear();
+        return Load();
+    }
+
+    private void Clear() => search = status = severity = "";
+
+    private bool Matches(Row row)
+    {
+        var item = row.Report;
+        var run = item.Run;
+        if (status != "" && item.Status != status || severity != "" && row.Content.Severity != severity) return false;
+        return string.IsNullOrWhiteSpace(search) ||
+            $"{run?.ProjectName} {run?.EndpointName} {run?.HttpMethod} {run?.ApiUrl} {run?.StatusCode} {item.IncidentId} {run?.TestRunId} {item.IncidentSummary} {string.Join(" ", row.Content.PossibleCauses)}"
+                .Contains(search.Trim(), StringComparison.OrdinalIgnoreCase);
+    }
+
+    private async Task Load()
+    {
+        var current = ++version;
+        loading = true;
+        failed = false;
+        try
+        {
+            var items = await Api.ListAsync(IncidentId);
+            if (current != version) return;
+            reports = items.Where(x => !IncidentId.HasValue || x.IncidentId == IncidentId)
+                .OrderByDescending(x => x.CreatedAt ?? x.IncidentCreatedAt)
+                .Select(x => new Row(x, DiagnosticContent.Read(x))).ToList();
+        }
+        catch (Exception) { if (current == version) failed = true; }
+        finally { if (current == version) loading = false; }
+    }
+
+    private void OnNotification() =>
+        _ = InvokeAsync(async () => { await Load(); StateHasChanged(); });
+
+    public void Dispose()
+    {
+        version++;
+        Realtime.Changed -= OnNotification;
+    }
+}

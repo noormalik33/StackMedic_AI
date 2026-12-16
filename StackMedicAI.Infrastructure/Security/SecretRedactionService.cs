@@ -1,0 +1,1 @@
+namespace StackMedicAI.Infrastructure.Security; public static class SecretRedactionService {public static string Redact(string value,IEnumerable<string> secrets){foreach(var secret in secrets.Where(x=>!string.IsNullOrEmpty(x)))value=value.Replace(secret,"[REDACTED]",StringComparison.Ordinal);return value;}}

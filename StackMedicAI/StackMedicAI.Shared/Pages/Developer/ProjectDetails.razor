@@ -1,0 +1,38 @@
+@page "/projects/{Id:guid}"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize(Roles = "Developer")]
+@using StackMedicAI.Application.DTOs
+@using StackMedicAI.Shared.Services
+@inject ProjectApiService Projects
+@inject EndpointApiService Endpoints
+<div class="head"><h1>@(project?.Name ?? "Project details")</h1><a href="/projects">All projects</a></div>
+@if (loading) { <LoadingState /> }
+@if (error != null) { <p role="alert">@error</p> }
+@if (!loading && project != null)
+{
+    <p>@project.Description</p>
+    <div class="between"><h2>Endpoints · @items.Count</h2>@if (!DeviceState.Offline) { <a class="primary" href="@($"/register-endpoint?projectId={Id}")"><Glyph Name="plus" /> Register endpoint</a> }</div>
+    @if (items.Count == 0) { <p class="sm-panel">No endpoints in this project yet.</p> }
+    else { <EndpointTable Items="items" Busy="busy" Delete="Delete" /> }
+}
+@code {
+    [Parameter] public Guid Id { get; set; }
+    [CascadingParameter] public Action<string>? Notify { get; set; }
+    private ProjectDto? project;
+    private List<EndpointDto> items = [];
+    private string? error;
+    private bool loading, busy;
+    protected override async Task OnParametersSetAsync()
+    {
+        loading = true; error = null; project = null;
+        try { var current = await Projects.GetAsync(Id); items = await Endpoints.ListAsync(Id); project = current; }
+        catch { error = "Project or endpoints unavailable. Check your access."; }
+        finally { loading = false; }
+    }
+    private async Task Delete(Guid id)
+    {
+        busy = true; error = null;
+        try { await Endpoints.DeleteAsync(id); items.RemoveAll(x => x.Id == id); Notify?.Invoke("Endpoint deleted."); }
+        catch { error = "Endpoint could not be deleted."; }
+        finally { busy = false; }
+    }
+}

@@ -1,0 +1,1 @@
+using StackMedicAI.Application.DTOs; namespace StackMedicAI.Shared.Services; public class MonitoringApiService(ApiClient api) { public Task<List<EndpointDto>> ListAsync()=>api.GetAsync<List<EndpointDto>>("api/monitoring/health"); public Task<EndpointDto> ConfigureAsync(Guid id,MonitoringConfigRequest request)=>api.PutAsync<EndpointDto>($"api/monitoring/{id}",request); }

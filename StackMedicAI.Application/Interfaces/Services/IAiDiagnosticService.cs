@@ -1,0 +1,1 @@
+using StackMedicAI.Domain.Entities; using StackMedicAI.Application.DTOs; namespace StackMedicAI.Application.Interfaces.Services; public interface IAiDiagnosticService { Task<string> DiagnoseAsync(ApiTestRun run,CancellationToken ct=default); Task<string> DiagnoseIncidentAsync(Incident incident, ApiTestRun run, CancellationToken ct) => DiagnoseAsync(run,ct); }

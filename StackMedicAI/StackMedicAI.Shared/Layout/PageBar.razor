@@ -1,0 +1,16 @@
+@if (Count > Size)
+{
+    <nav class="pager" aria-label="Pagination">
+        <button class="quiet" disabled="@(Current == 0)" @onclick="() => PageChanged.InvokeAsync(Current - 1)">Previous</button>
+        <span>Page @(Current + 1) of @Pages</span>
+        <button class="quiet" disabled="@(Current + 1 >= Pages)" @onclick="() => PageChanged.InvokeAsync(Current + 1)">Next</button>
+    </nav>
+}
+@code {
+    [Parameter] public int Count { get; set; }
+    [Parameter] public int Size { get; set; } = 10;
+    [Parameter] public int Page { get; set; }
+    [Parameter] public EventCallback<int> PageChanged { get; set; }
+    private int Pages => (Count + Size - 1) / Size;
+    private int Current => Math.Clamp(Page, 0, Math.Max(0, Pages - 1));
+}

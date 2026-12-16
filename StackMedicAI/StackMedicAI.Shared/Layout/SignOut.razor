@@ -1,0 +1,23 @@
+@using StackMedicAI.Shared.Services
+@inject AuthApiService Auth
+@inject CustomAuthStateProvider State
+@inject NavigationManager Nav
+@if (!DeviceState.Network.IsDevice)
+{
+    <form method="post" action="/session/logout">
+        <AntiforgeryToken />
+        <button class="quiet" type="submit" name="action" value="logout"><Glyph Name="logout" /> Sign out</button>
+    </form>
+}
+else
+{
+    <button class="quiet" @onclick="Logout"><Glyph Name="logout" /> Sign out</button>
+}
+@code {
+    private async Task Logout()
+    {
+        await Auth.LogoutAsync();
+        State.Refresh();
+        Nav.NavigateTo("/login");
+    }
+}

@@ -1,0 +1,29 @@
+@foreach (var group in Links.GroupBy(x => x.Group))
+{
+    <h2>@group.Key</h2>
+    @foreach (var item in group)
+    {
+        <NavLink title="@item.Label" aria-label="@item.Label" class="navitem" href="@item.Url" Match="@(item.Url == "/admin" ? NavLinkMatch.All : NavLinkMatch.Prefix)">
+            <Glyph Name="@item.Icon" /><span>@item.Label</span>
+        </NavLink>
+    }
+}
+@code {
+    [Parameter] public bool Admin { get; set; }
+    private record Link(string Group, string Icon, string Label, string Url);
+    private Link[] Links => Admin ? [
+        new("Overview","grid","Dashboard","/admin"), new("Overview","chart","Reports","/admin/reports"),
+        new("Management","users","Users","/admin/users"), new("Management","folder","Projects","/admin/projects"),
+        new("Management","nodes","Endpoints","/admin/endpoints"), new("Management","alert","Incidents","/admin/incidents"),
+        new("Intelligence","book","Knowledge base","/admin/knowledge"), new("Intelligence","check","Solutions","/admin/solutions"),
+        new("System","gear","Settings","/admin/settings")
+    ] : [
+        new("Workspace","grid","Dashboard","/dashboard"), new("Workspace","folder","Projects","/projects"),
+        new("Workspace","nodes","Endpoints","/endpoints"),
+        new("Observability","play","API tester","/api-tester"), new("Observability","check","Test cases","/test-cases"),
+        new("Observability","history","Test history","/test-history"), new("Observability","pulse","Monitoring","/monitoring"),
+        new("Observability","alert","Incidents","/incidents"), new("Observability","bell","Notifications","/notifications"),
+        new("Intelligence","spark","AI diagnostics","/diagnostics"), new("Intelligence","chat","AI assistant","/ai-assistant"),
+        new("Intelligence","book","Knowledge base","/knowledge")
+    ];
+}

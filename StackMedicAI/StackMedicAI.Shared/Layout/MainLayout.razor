@@ -1,0 +1,130 @@
+@inherits LayoutComponentBase
+@using Microsoft.AspNetCore.Components.Authorization
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+@implements IDisposable
+@inject StackMedicAI.Shared.Services.ApiClient Client
+
+<PageTitle>@(Title == "StackMedicAI" ? Title : $"{Title} · StackMedicAI")</PageTitle>
+@if (Public)
+{
+    <div class="public">
+        <header><a href="/"><Brand /></a><ThemeButton /></header>
+        <main class="entry">
+            <section class="pitch">
+                <span class="eyebrow">API observability</span>
+                <h2>See every request.<br /><em>Trace every failure.</em></h2>
+                <p>Test your APIs, monitor availability, and investigate incidents with evidence from your own test runs.</p>
+                <svg class="signal" viewBox="0 0 510 150" aria-hidden="true">
+                    <defs><linearGradient id="trace"><stop stop-color="var(--accent)"/><stop offset="1" stop-color="var(--blue)"/></linearGradient></defs>
+                    <g stroke="url(#trace)" stroke-width="2" fill="none">
+                        <path opacity=".4" d="M4 23H104Q120 23 135 40L161 70M4 117H110Q124 117 143 93L161 70M330 70L370 30Q378 23 390 23H506M330 70L370 110Q378 117 390 117H506"/>
+                        <path d="M4 70H203L218 42 234 107 254 14 272 83 283 70H506"/>
+                        <circle cx="161" cy="70" r="7"/><circle cx="330" cy="70" r="7"/>
+                    </g>
+                    <circle class="wave" cx="330" cy="70" r="12" fill="var(--blue)"/>
+                </svg>
+            </section>
+            <div>@Body</div>
+        </main>
+    </div>
+}
+else
+{
+    <a class="skip" href="#workspace">Skip navigation</a>
+    <div class="shell">
+        <button class="scrim" data-menu aria-label="Close navigation"></button>
+        <aside class="rail" id="workspace-nav">
+            <a class="logo" href="/" title="StackMedicAI"><Brand /></a>
+            <Sidebar />
+            <AuthorizeView>
+                <AccountIdentity User="context.User" Sidebar="true" @key="context.User" />
+            </AuthorizeView>
+        </aside>
+        <div class="work">
+            <header class="top">
+                <button class="icon" data-menu aria-controls="workspace-nav" title="Toggle navigation" aria-label="Toggle navigation"><Glyph Name="menu" /></button>
+                <AuthorizeView>
+                    <Authorized>
+                        <nav class="crumb" aria-label="Breadcrumb">
+                            <a href="@(context.User.IsInRole("Admin") ? "/admin" : "/dashboard")">@(context.User.IsInRole("Admin") ? "Administration" : "Workspace")</a>
+                            <span>/</span>
+                            @if (Guid.TryParse(Key, out _))
+                            {
+                                <a href="@("/" + PathName.Split('/')[0])">@ParentTitle</a><span>/</span>
+                            }
+                            <strong>@Title</strong>
+                        </nav>
+                    </Authorized>
+                    <NotAuthorized><a href="/login">Sign in</a></NotAuthorized>
+                </AuthorizeView>
+                <div class="tools">
+                    <ThemeButton />
+                    <AuthorizeView Roles="Developer"><CascadingValue Value="((Action<string>)Notify)" IsFixed="true"><LiveBadge /><AlertLink /></CascadingValue></AuthorizeView>
+                    <AuthorizeView>
+                        <AccountIdentity User="context.User" @key="context.User" />
+                    </AuthorizeView>
+                </div>
+            </header>
+            <DeviceStatus />
+            <main id="workspace" tabindex="-1" class="@("view view-" + Key)">
+                @if (DeviceState.Offline && RequiresNetwork)
+                {
+                    <section class="sm-panel empty"><Glyph Name="nodes" /><h1>@Title</h1>
+                    <p>This page requires a live API connection. Reconnect to continue.</p><a href="/profile">Profile and sign out</a></section>
+                }
+                else
+                {
+                    <CascadingValue @key="DeviceState.Offline" Value="((Action<string>)Notify)" IsFixed="true">@Body</CascadingValue>
+                }
+            </main>
+            @if (toast != null) { <div class="notice" role="status"><Glyph Name="check" /> @toast <button class="icon" aria-label="Dismiss" @onclick="() => toast = null"><Glyph Name="close" /></button></div> }
+        </div>
+    </div>
+}
+@code {
+    private string PathName => Nav.ToBaseRelativePath(Nav.Uri).Split('?', '#')[0].Trim('/').ToLowerInvariant();
+    private string Key => PathName.Split('/').Last();
+    private string ParentTitle => PathName.Split('/')[0] switch { "projects" => "Projects", "incidents" => "Incidents", _ => "Diagnostics" };
+    private bool Public => PathName is "" or "login" or "register";
+    private string Title => PathName switch
+    {
+        "" => "StackMedicAI", "dashboard" or "admin" => "Overview", "login" => "Sign in",
+        "register" => "Create account", "api-tester" => "API tester", "diagnostics" => "AI diagnostics",
+        "ai-assistant" => "AI assistant", "knowledge" or "admin/knowledge" => "Knowledge base",
+        _ when Guid.TryParse(Key, out _) => PathName.Split('/')[0] switch
+            { "projects" => "Project details", "incidents" => "Incident details", _ => "Diagnostic report" },
+        _ => System.Globalization.CultureInfo.CurrentCulture.TextInfo.ToTitleCase(Key.Replace('-', ' '))
+    };
+    private string? toast;
+    private int version;
+    private IDisposable? leaving;
+    private bool RequiresNetwork => PathName.StartsWith("admin") || PathName.StartsWith("incidents") ||
+        Key is "create-project" or "register-endpoint" or "notifications" or "test-cases" or "knowledge";
+    protected override void OnInitialized()
+    {
+        leaving = Nav.RegisterLocationChangingHandler(change =>
+        {
+            if (Nav.ToAbsoluteUri(change.TargetLocation).PathAndQuery != Nav.ToAbsoluteUri(Nav.Uri).PathAndQuery)
+                Client.LeavePage();
+            return ValueTask.CompletedTask;
+        });
+        Nav.LocationChanged += Navigate;
+        DeviceState.ModeChanged += ConnectivityChanged;
+    }
+    private void ConnectivityChanged() => _ = InvokeAsync(StateHasChanged);
+    private void Navigate(object? sender, LocationChangedEventArgs args) => _ = InvokeAsync(async () =>
+    {
+        StateHasChanged();
+        try { await JS.InvokeVoidAsync("sm.closeMenu"); } catch (JSException) { }
+    });
+    private void Notify(string text) => _ = InvokeAsync(async () =>
+    {
+        var current = ++version;
+        toast = text;
+        StateHasChanged();
+        await Task.Delay(3800);
+        if (current == version) { toast = null; StateHasChanged(); }
+    });
+    public void Dispose() { version++; leaving?.Dispose(); Nav.LocationChanged -= Navigate; DeviceState.ModeChanged -= ConnectivityChanged; }
+}

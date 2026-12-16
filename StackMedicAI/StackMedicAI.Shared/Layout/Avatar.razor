@@ -1,0 +1,37 @@
+<span class="portrait" aria-hidden="true">
+@if (Style == "Initials")
+{
+    @Initials
+}
+else
+{
+    <svg viewBox="0 0 64 64" fill="none" width="64" height="64">
+        <circle cx="32" cy="32" r="32" fill="#DBEAFE" />
+        @if (Style == "Neutral")
+        {
+            <path d="M7 64a25 23 0 0 1 50 0" fill="#4169E1" />
+            <circle cx="32" cy="24" r="13" fill="#1E3A8A" />
+        }
+        else
+        {
+            @if (Style == "Female")
+            {
+                <path d="M12 44Q10 24 16 16Q20 7 33 7Q51 8 51 31L55 45Q33 57 12 44" fill="#172554"/>
+            }
+            <path d="M6 66Q9 44 32 44T58 66" fill="#1D4ED8"/>
+            <path d="M26 36H38V46L32 53L26 46Z" fill="#D99065"/>
+            <path d="M18 25Q18 11 32 11T46 25Q46 43 32 43T18 25" fill="#F3BB90"/>
+            <path fill="#172554" d="@(Style == "Male" ? "M18 30L15 19Q15 8 28 8L45 6L43 11Q51 11 46 30L42 19Q34 23 21 19Z" : "M16 30Q12 9 32 9Q51 8 48 30L37 17Q31 25 16 27")" />
+            <path stroke="#172554" stroke-width="2.5" stroke-linecap="round" d="M26 28v1m12-1v1"/>
+            <path stroke="#904D38" stroke-width="1.6" stroke-linecap="round" d="M29 35q3 2 6 0"/>
+            <path d="M23 46L32 53L41 46" stroke="#EFF6FF" stroke-width="3"/>
+        }
+    </svg>
+}
+</span>
+@code {
+    [Parameter] public string Style { get; set; } = "Initials";
+    [Parameter] public string? Name { get; set; }
+    private string Initials => string.Concat((Name ?? "").Split('@')[0].Split([' ', '.', '_', '-'],
+        StringSplitOptions.RemoveEmptyEntries).Take(2).Select(x => System.Globalization.StringInfo.GetNextTextElement(x))).ToUpperInvariant();
+}

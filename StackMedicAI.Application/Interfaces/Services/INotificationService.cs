@@ -1,0 +1,1 @@
+using StackMedicAI.Domain.Entities; using StackMedicAI.Application.DTOs; namespace StackMedicAI.Application.Interfaces.Services; public interface INotificationService { Task NotifyAsync(Guid userId,string message,CancellationToken ct=default); }

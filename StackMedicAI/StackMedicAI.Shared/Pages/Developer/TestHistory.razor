@@ -1,0 +1,141 @@
+@page "/test-history"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize(Roles = "Developer")]
+@using StackMedicAI.Application.DTOs
+@using StackMedicAI.Shared.Services
+@inject TestingApiService Api
+@inject ApiClient Client
+@implements IDisposable
+
+<h1>Test history</h1>
+<div class="sm-run-filters">
+    <label>Search<input type="search" maxlength="200" placeholder="Project, endpoint, URL, HTTP status" @bind="search" @bind:after="Search" @bind:event="oninput" /></label>
+    <label>Result
+        <select @bind="result" @bind:after="ResetPage">
+            <option value="">All results</option>
+            <option>Passed</option>
+            <option>Failed</option>
+        </select>
+    </label>
+    <label>Source
+        <select @bind="source" @bind:after="ResetPage">
+            <option value="">All sources</option>
+            <option>Manual</option>
+            <option value="Automatic">Automatic monitoring</option>
+            <option>Unknown</option>
+        </select>
+    </label>
+    <label>Sort by<select @bind="sort" @bind:after="ResetPage">
+        <option>Newest first</option><option>Oldest first</option><option>Slowest first</option><option>Fastest first</option>
+    </select></label>
+    <button @onclick="Load" disabled="@busy">@(busy ? "Loading…" : "Refresh")</button>
+</div>
+
+@if (busy)
+{
+    <LoadingState Label="Loading test history…" />
+}
+else if (failed)
+{
+    <p class="sm-panel" role="alert">@(DeviceState.Offline ? "No saved test history for this view. Reconnect to sync." : "Unable to load test history. Refresh to retry.")</p>
+}
+else if (items.Count == 0 && (DeviceState.Network.IsDevice || summary?.Total == 0))
+{
+    <p class="sm-panel">No tests yet. <a href="/api-tester">Run an API test</a> to see results here.</p>
+}
+else
+{
+    var matches = items.Where(Matches);
+    var visible = !DeviceState.Network.IsDevice ? items : (sort switch {
+        "Oldest first" => matches.OrderBy(x => x.CreatedAt),
+        "Slowest first" => matches.OrderByDescending(x => x.ResponseTimeMs),
+        "Fastest first" => matches.OrderBy(x => x.ResponseTimeMs),
+        _ => matches.OrderByDescending(x => x.CreatedAt)
+    }).ToList();
+    var count = summary?.Matched ?? visible.Count;
+    <p role="status">@count of @(summary?.Total ?? items.Count) runs · @(summary?.Passed ?? visible.Count(x => x.IsPassed)) passed · @sort</p>
+    <PageBar Count="count" Page="index" PageChanged="ChangePage" />
+    @if (visible.Count == 0)
+    {
+        <p class="sm-panel">No tests match these filters. <button @onclick="Clear">Clear filters</button></p>
+    }
+    <LocalTimes>
+        <div class="sm-run-list">
+            @foreach (var item in visible.Skip(summary == null ? index * Size : 0).Take(Size))
+            {
+                <article class="sm-panel" @key="item.Id">
+                    <RunHeader Run="item.Run" CreatedAt="item.CreatedAt" StatusCode="item.StatusCode" Duration="item.ResponseTimeMs" />
+                    <p><strong class="@(item.IsPassed ? "sm-run-pass" : "sm-run-fail")">@(item.IsPassed ? "Passed" : "Failed")</strong>
+                        @item.ExecutionStatus @item.ErrorCategory</p>
+                    @if (!string.IsNullOrWhiteSpace(item.ResponseSummary)) { <p>@item.ResponseSummary</p> }
+                    @if (!item.IsPassed && item.IncidentId is Guid incident && incident != Guid.Empty)
+                    {
+                        <a class="sm-report-link" href="@($"/diagnostics/{incident}")">View Diagnostic Report</a>
+                    }
+                    <details>
+                        <summary>Result details</summary>
+                        <p>Test run @item.Id</p>
+                        @if (!string.IsNullOrWhiteSpace(item.ErrorDetails)) { <p>@item.ErrorDetails</p> }
+                        <ResponseView Body="@item.ResponseBody" />
+                    </details>
+                </article>
+            }
+        </div>
+    </LocalTimes>
+}
+
+@code {
+    private List<TestResultDto> items = [];
+    private string search = "", result = "", source = "";
+    private const int Size = 10;
+    private int index;
+    private string sort = "Newest first";
+    private HistoryPage? summary;
+    private CancellationTokenSource? request;
+    private Task ChangePage(int page) { index = page; return Fetch(); }
+    private Task ResetPage() => ChangePage(0);
+    private Task Search() { index = 0; return Fetch(debounce: true); }
+    private bool busy, failed;
+
+    protected override Task OnInitializedAsync() => Load();
+
+    private Task Clear() { search = result = source = ""; return ResetPage(); }
+
+    private bool Matches(TestResultDto item)
+    {
+        var run = item.Run;
+        if (result != "" && result != (item.IsPassed ? "Passed" : "Failed")) return false;
+        if (source != "" && source != (run?.Source ?? "Unknown")) return false;
+        return string.IsNullOrWhiteSpace(search) ||
+            $"{run?.ProjectName} {run?.EndpointName} {run?.HttpMethod} {run?.ApiUrl} {item.StatusCode} {item.ResponseSummary} {item.ExecutionStatus} {item.ErrorCategory} {item.Id}"
+                .Contains(search.Trim(), StringComparison.OrdinalIgnoreCase);
+    }
+
+    private Task Load() { index = 0; return Fetch(force: true); }
+
+    private async Task Fetch(bool force = false, bool debounce = false)
+    {
+        if (DeviceState.Network.IsDevice && !force) return;
+        request?.Cancel();
+        using var current = request = new();
+        try
+        {
+            if (debounce) await Task.Delay(240, current.Token);
+            busy = true;
+            failed = false;
+            if (DeviceState.Network.IsDevice) items = await Api.ListAsync();
+            else
+            {
+                var path = $"api/tests/history/page?page={index}&result={result}&source={source}&sort={Uri.EscapeDataString(sort)}&search={Uri.EscapeDataString(search.Trim())}";
+                var data = await Client.GetAsync<HistoryPage>(path, current.Token);
+                current.Token.ThrowIfCancellationRequested();
+                summary = data;
+                items = data.Items;
+                index = Math.Min(index, Math.Max(0, (data.Matched - 1) / Size));
+            }
+        }
+        catch (OperationCanceledException) when (current.IsCancellationRequested) { }
+        catch { if (current == request) failed = true; }
+        finally { if (current == request) { busy = false; request = null; } }
+    }
+    public void Dispose() => request?.Cancel();
+}

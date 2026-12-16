@@ -1,0 +1,14 @@
+<Solution>
+  <Folder Name="/KnowledgeBase/" />
+  <Project Path="StackMedicAI.API/StackMedicAI.API.csproj" />
+  <Project Path="StackMedicAI.Application/StackMedicAI.Application.csproj" />
+  <Project Path="StackMedicAI.DemoAPI/StackMedicAI.DemoAPI.csproj" />
+  <Project Path="StackMedicAI.Domain/StackMedicAI.Domain.csproj" />
+  <Project Path="StackMedicAI.Infrastructure/StackMedicAI.Infrastructure.csproj" />
+  <Project Path="StackMedicAI.Tests/StackMedicAI.Tests.csproj" />
+  <Project Path="StackMedicAI/StackMedicAI.Shared/StackMedicAI.Shared.csproj" />
+  <Project Path="StackMedicAI/StackMedicAI.Web/StackMedicAI.Web.csproj" />
+  <Project Path="StackMedicAI/StackMedicAI/StackMedicAI.csproj">
+    <Deploy Solution="Debug|*" />
+  </Project>
+</Solution>

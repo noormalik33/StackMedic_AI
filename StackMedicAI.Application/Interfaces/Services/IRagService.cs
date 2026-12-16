@@ -1,0 +1,1 @@
+using StackMedicAI.Domain.Entities; using StackMedicAI.Application.DTOs; namespace StackMedicAI.Application.Interfaces.Services; public interface IRagService { Task<IReadOnlyList<KnowledgeDocument>> SearchAsync(string query,CancellationToken ct=default); }

@@ -1,0 +1,26 @@
+@page "/test-cases"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@using StackMedicAI.Application.DTOs
+@inject StackMedicAI.Shared.Services.ApiClient Api
+<div class="head"><h1>Test cases</h1><button class="quiet" disabled="@busy" @onclick="Load">Refresh</button></div>
+@if (busy) { <LoadingState /> }
+else if (failed) { <p role="alert">Unable to load test cases. Refresh to retry.</p> }
+else if (items.Count == 0) { <p class="sm-panel">No saved test cases. <a href="/api-tester">Open API tester</a></p> }
+else
+{
+    <div class="datawrap"><table><thead><tr><th>Test case</th><th>Expected HTTP</th></tr></thead><tbody>
+    @foreach (var x in items) { <tr><td data-label="Test case">@x.Name</td><td data-label="Expected HTTP">@x.ExpectedStatusCode</td></tr> }
+    </tbody></table></div>
+}
+@code {
+    private List<TestCaseDto> items = [];
+    private bool busy, failed;
+    protected override Task OnInitializedAsync() => Load();
+    private async Task Load()
+    {
+        busy = true; failed = false;
+        try { items = await Api.GetAsync<List<TestCaseDto>>("api/testcases"); }
+        catch { failed = true; }
+        finally { busy = false; }
+    }
+}

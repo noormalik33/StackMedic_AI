@@ -1,0 +1,25 @@
+{
+  "name": "StackMedic AI",
+  "short_name": "StackMedic AI",
+  "start_url": "/",
+  "display": "standalone",
+  "theme_color": "#1959cf",
+  "background_color": "#f4f8ff",
+  "icons": [
+    {
+      "src": "/_content/StackMedicAI.Shared/stackmedic.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

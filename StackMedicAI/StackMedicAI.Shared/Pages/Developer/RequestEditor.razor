@@ -1,0 +1,92 @@
+@using System.Text.Json
+@using StackMedicAI.Application.DTOs
+@inject StackMedicAI.Shared.Services.EndpointApiService Api
+
+<form novalidate class="config" @onsubmit="Save" @onsubmit:preventDefault>
+    <fieldset disabled="@(Disabled || saving)">
+        <div class="requestline">
+            <select aria-label="HTTP method" @bind="method">
+                @foreach (var m in methods) { <option>@m</option> }
+            </select>
+            <input aria-label="Public HTTPS URL" type="url" required placeholder="https://" @bind="url" />
+        </div>
+        <div class="tabs">
+            @foreach (var name in tabs)
+            {
+                <button type="button" aria-pressed="@(tab == name ? "true" : "false")" @onclick="() => tab = name">@name</button>
+            }
+        </div>
+        <div hidden="@(tab != "Settings")">
+            <label>Endpoint name<input required maxlength="160" @bind="title" /></label>
+            <div class="params">
+                <label>Expected HTTP<input type="number" required min="100" max="599" @bind="expected" /></label>
+                <label>Timeout (s)<input type="number" required min="1" max="60" @bind="timeout" /></label>
+                <label>Threshold (ms)<input type="number" required min="1" max="300000" @bind="threshold" /></label>
+            </div>
+        </div>
+        @if (tab is "Headers" or "Query")
+        {
+            <small>JSON object with string values. Omit sensitive data. Host and sensitive headers are ignored.</small>
+            @if (tab == "Headers") { <textarea class="mono" aria-label="Headers" maxlength="8192" placeholder="{}" @bind="headers"></textarea> }
+            else { <textarea class="mono" aria-label="Query parameters" maxlength="4096" placeholder="{}" @bind="query"></textarea> }
+        }
+        @if (tab == "Body")
+        {
+            @if (method is "GET" or "HEAD") { <p>@method requests omit the body.</p> }
+            <textarea class="mono" aria-label="JSON request body" maxlength="65536" disabled="@(method is "GET" or "HEAD")" @bind="body"></textarea>
+        }
+        <p class="meta">Settings are stored on the endpoint. Keep credentials out of requests.</p>
+        @if (error != null) { <p role="alert">@error</p> }
+        <button type="submit" class="quiet"><Glyph Name="save"/> @(saving ? "Saving…" : Item == null ? "Register endpoint" : "Save configuration")</button>
+    </fieldset>
+</form>
+@code {
+    [Parameter] public EndpointDto? Item { get; set; }
+    [Parameter] public Guid ProjectId { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public EventCallback<EndpointDto> Saved { get; set; }
+    [Parameter] public EventCallback<bool> Saving { get; set; }
+    private static readonly string[] methods = ["GET","POST","PUT","PATCH","DELETE","HEAD","OPTIONS"];
+    private static readonly string[] tabs = ["Settings","Query","Headers","Body"];
+    private string tab = "Settings", method = "GET", title = "", url = "";
+    private string? headers, query, body, error;
+    private int expected = 200, timeout = 10, threshold = 1000;
+    private bool saving;
+    protected override void OnInitialized()
+    {
+        if (Item is not { } e) return;
+        method = e.HttpMethod; title = e.Name; url = e.Url; expected = e.ExpectedStatusCode;
+        timeout = e.TimeoutSeconds; threshold = e.ResponseThresholdMs;
+        headers = e.RequestHeaders; query = e.QueryParameters; body = e.RequestBody;
+    }
+    private static bool Valid(string? value) => string.IsNullOrWhiteSpace(value) ||
+        JsonSerializer.Deserialize<Dictionary<string,string>>(value)?.Values.All(x => x != null) == true;
+    private async Task Save()
+    {
+        if (saving || Disabled) return;
+        error = null;
+        if (string.IsNullOrWhiteSpace(title) || string.IsNullOrWhiteSpace(url) || expected is < 100 or > 599 || timeout is < 1 or > 60 || threshold is < 1 or > 300000)
+        { tab = "Settings"; error = "Enter a name, public HTTPS URL, HTTP status (100–599), timeout (1–60 s) and threshold (1–300000 ms)."; return; }
+        if (ProjectId == Guid.Empty) { error = "Choose a project first."; return; }
+        if (Item?.MonitoringEnabled == true && method is not ("GET" or "HEAD"))
+        { error = "Disable monitoring before changing to this method."; return; }
+        saving = true;
+        await Saving.InvokeAsync(true);
+        try
+        {
+            if (!Valid(headers) || !Valid(query)) throw new JsonException();
+            if (method is not ("GET" or "HEAD") && !string.IsNullOrEmpty(body))
+            { using var json = JsonDocument.Parse(body); }
+            var current = Item == null ? null : (await Api.ListAsync(ProjectId)).Single(x => x.Id == Item.Id);
+            if (current != null && (current with { MonitoringEnabled = Item!.MonitoringEnabled, MonitoringIntervalSeconds = Item.MonitoringIntervalSeconds, LastMonitoredAt = Item.LastMonitoredAt }) != Item)
+            { error = "This endpoint changed elsewhere. Refresh before saving."; return; }
+            var request = new CreateEndpointRequest(ProjectId, title, url, method, expected, headers, query, body,
+                timeout, threshold, current?.MonitoringEnabled ?? false, current?.MonitoringIntervalSeconds ?? 60);
+            var result = Item == null ? await Api.CreateAsync(request) : await Api.UpdateAsync(Item.Id, request);
+            await Saved.InvokeAsync(result);
+        }
+        catch (JsonException) { error = "Check JSON syntax and use string values for query parameters and headers."; }
+        catch { error = "Could not save. Check the public HTTPS URL, fields and connection."; }
+        finally { saving = false; await Saving.InvokeAsync(false); }
+    }
+}

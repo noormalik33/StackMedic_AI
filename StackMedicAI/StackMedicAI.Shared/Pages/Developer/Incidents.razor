@@ -1,0 +1,165 @@
+@page "/incidents/{IncidentId:guid?}"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize(Roles = "Developer")]
+@using StackMedicAI.Application.DTOs
+@using StackMedicAI.Shared.Services
+@implements IDisposable
+@inject ApiClient Api
+@inject SignalRService Realtime
+
+<h1>@(IncidentId.HasValue ? "Incident details" : "Incidents")</h1>
+@if (IncidentId.HasValue) { <a href="/incidents">All incidents</a> }
+<div class="sm-run-filters">
+    @if (!IncidentId.HasValue)
+    {
+        <label>Search<input type="search" @bind="search" @bind:event="oninput" placeholder="Incident or endpoint" /></label>
+        <label>Project
+            <select @bind="project" @bind:after="ClearEndpoint">
+                <option value="">All projects</option>
+                @foreach (var x in items.DistinctBy(i => i.ProjectId))
+                {
+                    <option value="@x.ProjectId">@x.Run?.ProjectName</option>
+                }
+            </select>
+        </label>
+        <label>Endpoint
+            <select @bind="endpoint">
+                <option value="">All endpoints</option>
+                @foreach (var x in items.Where(InProject).DistinctBy(i => i.EndpointId))
+                {
+                    <option value="@x.EndpointId">@x.Run?.EndpointName · @x.Run?.ProjectName</option>
+                }
+            </select>
+        </label>
+        <label>Severity
+            <select @bind="severity">
+                <option value="">All severities</option>
+                <option>Critical</option><option>Major</option><option>Warning</option>
+            </select>
+        </label>
+        <label>Status
+            <select @bind="status">
+                <option value="">All statuses</option>
+                <option>Open</option><option>Investigating</option><option>Resolved</option>
+            </select>
+        </label>
+    }
+    <button @onclick="Load" disabled="@(loading || saving)">Refresh</button>
+</div>
+@if (error != null) { <p role="alert">@error</p> }
+@if (loading) { <LoadingState Label="Loading incidents…" /> }
+else if (items.Count == 0 && error == null) { <p class="sm-panel">No incidents recorded.</p> }
+else if (items.Count != 0)
+{
+    var visible = items.Where(Matches).ToList();
+    @if (!IncidentId.HasValue) { <p role="status">@visible.Count of @items.Count incidents · Newest first</p> }
+    @if (visible.Count == 0)
+    {
+        <p class="sm-panel">No matching incidents. <button @onclick="Clear">Clear filters</button></p>
+    }
+    <PageBar Count="visible.Count" @bind-Page="page" />
+    <LocalTimes>
+        <div class="sm-run-list">
+            @foreach (var item in visible.Skip(Math.Min(page,(visible.Count-1)/10)*10).Take(10))
+            {
+                var resolved = item.Status == "Resolved";
+                <article class="sm-panel" @key="item.Id">
+                    <RunHeader Run="item.Run" CreatedAt="item.Run?.CreatedAt" StatusCode="item.Run?.StatusCode" Duration="item.Run?.ResponseTimeMs" />
+                    <div class="sm-run-heading">
+                        <strong class="@(resolved ? "sm-run-pass" : "sm-run-fail")">@item.Status</strong>
+                        <StatusPill Value="@item.Severity" />
+                    </div>
+                    <p>Error type · @(string.IsNullOrWhiteSpace(item.ErrorType) ? "Unavailable" : item.ErrorType)</p>
+                    <p>@item.Summary</p>
+                    <p>Opened · <LocalTimestamp Value="item.CreatedAt" /></p>
+                    @if (resolved) { <p>Recovered · <LocalTimestamp Value="item.RecoveredAt" /></p> }
+                    <p>Diagnostic · @(item.ReportStatus ?? "No report yet")</p>
+                    @if (IncidentId.HasValue)
+                    {
+                        <p>Incident @item.Id</p>
+                        <p>Test run @item.TestRunId</p>
+                        @if (item.ReportId.HasValue) { <p>Latest report @item.ReportId</p> }
+                    }
+                    <div class="sm-run-meta">
+                        @if (!IncidentId.HasValue) { <a href="@($"/incidents/{item.Id}")">Incident details</a> }
+                        <a href="@($"/diagnostics/{item.Id}")">View Diagnostic Report</a>
+                    </div>
+                    <div class="sm-run-meta">
+                        @if (item.Status == "Open")
+                        {
+                            <button disabled="@saving" @onclick="() => Update(item.Id, false)">Start investigation</button>
+                        }
+                        @if (!resolved)
+                        {
+                            <button disabled="@saving" @onclick="() => Update(item.Id, true)">Retest and resolve</button>
+                        }
+                    </div>
+                </article>
+            }
+        </div>
+    </LocalTimes>
+}
+
+@code {
+    [Parameter] public Guid? IncidentId { get; set; }
+    private List<IncidentDto> items = [];
+    private int page;
+    private string search = "";
+    private string project = "", endpoint = "", severity = "", status = "";
+    private bool loading, saving, disposed;
+    private int version;
+    private string? error;
+
+    private void ClearEndpoint() => endpoint = "";
+    private void Clear() => search = project = endpoint = severity = status = "";
+    private bool InProject(IncidentDto x) => project == "" || x.ProjectId.ToString() == project;
+    private bool Matches(IncidentDto x) => InProject(x) &&
+        $"{x.Summary} {x.Run?.ProjectName} {x.Run?.EndpointName} {x.Id}".Contains(search.Trim(),StringComparison.OrdinalIgnoreCase) && (endpoint == "" || endpoint == x.EndpointId.ToString())
+        && (severity == "" || severity == x.Severity) && (status == "" || status == x.Status);
+
+    protected override void OnInitialized() => Realtime.Changed += Refresh;
+    protected override Task OnParametersSetAsync()
+    {
+        Clear();
+        items = [];
+        return Load();
+    }
+
+    private async Task Load()
+    {
+        if (disposed) return;
+        var request = ++version;
+        loading = true;
+        error = null;
+        try
+        {
+            List<IncidentDto> list = IncidentId.HasValue
+                ? [await Api.GetAsync<IncidentDto>($"api/incidents/{IncidentId}")]
+                : await Api.GetAsync<List<IncidentDto>>("api/incidents");
+            if (request == version) items = list;
+        }
+        catch { if (request == version) error = "Unable to load incidents. Check access or refresh to try again."; }
+        finally { if (request == version) loading = false; }
+    }
+
+    private async Task Update(Guid id, bool retest)
+    {
+        if (saving) return;
+        saving = true;
+        try
+        {
+            var action = retest ? "resolve" : "investigate";
+            await Api.SendAsync(HttpMethod.Post, $"api/incidents/{id}/{action}");
+            await Load();
+        }
+        catch { error = retest ? "Recovery could not be confirmed. Check test history." : "Could not start investigation."; }
+        finally { saving = false; }
+    }
+
+    private void Refresh() => _ = InvokeAsync(async () => { await Load(); if (!disposed) StateHasChanged(); });
+    public void Dispose()
+    {
+        disposed = true;
+        version++;
+        Realtime.Changed -= Refresh;
+    }
+}

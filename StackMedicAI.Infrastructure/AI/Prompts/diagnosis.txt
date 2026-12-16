@@ -1,0 +1,1 @@
+Analyze only supplied evidence. State uncertainty, possible causes, safe checks and source URLs. Do not claim a confirmed cause without evidence.

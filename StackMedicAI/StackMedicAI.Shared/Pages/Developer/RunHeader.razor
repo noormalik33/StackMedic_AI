@@ -1,0 +1,26 @@
+@using StackMedicAI.Application.DTOs
+
+<div class="sm-run-heading">
+    <span>@Label(Run?.ProjectName, "Project unavailable")</span>
+    <StatusPill Value="@Label(Run?.Source, "Unknown")" />
+</div>
+<h2>@Label(Run?.EndpointName, "Endpoint unavailable")</h2>
+<p><span class="verb"><Glyph Name="code" />@Label(Run?.HttpMethod, "Method unavailable")</span> <code>@Label(Run?.ApiUrl, "URL unavailable")</code></p>
+@if (Run?.UsesCurrentEndpoint == true)
+{
+    <small>Current endpoint settings. The original request was unavailable.</small>
+}
+<p class="sm-run-meta">
+    <span>HTTP @(StatusCode is >= 100 and <= 599 ? StatusCode.ToString() : "unavailable")</span>
+    <span>@(Duration >= 0 ? $"{Duration} ms" : "Duration unavailable")</span>
+    <LocalTimestamp Value="CreatedAt" />
+</p>
+
+@code {
+    [Parameter] public RunContextDto? Run { get; set; }
+    [Parameter] public DateTime? CreatedAt { get; set; }
+    [Parameter] public int? StatusCode { get; set; }
+    [Parameter] public long? Duration { get; set; }
+
+    private static string Label(string? value, string fallback) => string.IsNullOrWhiteSpace(value) ? fallback : value;
+}

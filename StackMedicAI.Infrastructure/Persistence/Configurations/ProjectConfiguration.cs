@@ -1,0 +1,1 @@
+using Microsoft.EntityFrameworkCore; using Microsoft.EntityFrameworkCore.Metadata.Builders; using StackMedicAI.Domain.Entities; namespace StackMedicAI.Infrastructure.Persistence.Configurations; public class ProjectConfiguration:IEntityTypeConfiguration<Project> {public void Configure(EntityTypeBuilder<Project> b){b.HasKey(x=>x.Id);}}

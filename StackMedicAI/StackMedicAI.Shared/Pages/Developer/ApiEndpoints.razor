@@ -1,0 +1,25 @@
+@page "/endpoints"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize(Roles = "Developer")]
+@using StackMedicAI.Application.DTOs
+@inject StackMedicAI.Shared.Services.EndpointApiService Api
+<div class="head"><h1>Endpoints</h1>@if (!DeviceState.Offline) { <a class="primary" href="/register-endpoint"><Glyph Name="plus" /> Register endpoint</a> }</div>
+<div class="sm-run-filters"><input type="search" aria-label="Search endpoints" placeholder="Filter by name, method or URL" @bind="filter" @bind:event="oninput" />
+<button class="quiet" disabled="@busy" @onclick="Load"><Glyph Name="refresh" /> Refresh</button></div>
+@if (busy) { <LoadingState /> }
+else if (failed) { <p role="alert">@(DeviceState.Offline ? "No saved endpoint list. Reconnect to sync." : "Unable to load endpoints. Refresh to retry.")</p> }
+else if (!Results.Any()) { <p class="sm-panel">No endpoints match this view.</p> }
+else { <EndpointTable @key="filter" Items="Results" /> }
+@code {
+    private List<EndpointDto> items = [];
+    private string filter = "";
+    private bool busy, failed;
+    private IEnumerable<EndpointDto> Results => items.Where(x => $"{x.Name} {x.HttpMethod} {x.Url}".Contains(filter.Trim(), StringComparison.OrdinalIgnoreCase));
+    protected override Task OnInitializedAsync() => Load();
+    private async Task Load()
+    {
+        busy = true; failed = false;
+        try { items = await Api.ListAsync(); }
+        catch { failed = true; }
+        finally { busy = false; }
+    }
+}

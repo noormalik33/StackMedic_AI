@@ -1,0 +1,3 @@
+using StackMedicAI.Application.DTOs; namespace StackMedicAI.Shared.Services; public class TestingApiService(ApiClient api) { public Task<List<TestResultDto>> ListAsync()=>api.GetAsync<List<TestResultDto>>("api/tests/history"); public Task<List<TestResultDto>> LatestAsync(bool device) =>
+    device ? ListAsync() : api.GetAsync<List<TestResultDto>>("api/tests/latest");
+public Task<TestResultDto> RunAsync(Guid id)=>api.PostAsync<TestResultDto>("api/tests/run",new RunTestRequest(id)); public Task<List<TestSuggestionDto>> GenerateAsync(Guid id)=>api.PostAsync<List<TestSuggestionDto>>("api/ai/generate-tests",new RunTestRequest(id)); }

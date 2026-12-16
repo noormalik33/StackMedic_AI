@@ -1,0 +1,7 @@
+﻿<Project>
+    <PropertyGroup>
+        <BaseIntermediateOutputPath>C:\SMBuild\StackMedicAI\obj\</BaseIntermediateOutputPath>
+        <MSBuildProjectExtensionsPath>$(BaseIntermediateOutputPath)</MSBuildProjectExtensionsPath>
+        <DefaultItemExcludes>$(DefaultItemExcludes);obj\**;bin\**</DefaultItemExcludes>
+    </PropertyGroup>
+</Project>

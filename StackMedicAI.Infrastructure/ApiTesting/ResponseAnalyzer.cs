@@ -1,0 +1,1 @@
+namespace StackMedicAI.Infrastructure.ApiTesting; public static class ResponseAnalyzer { public static string Classify(int? code)=>code switch {400=>"Validation",401=>"Authentication",403=>"Authorization",404=>"Routing or resource",429=>"Rate limit",>=500=>"Server failure",null=>"Network or timeout",_=>"HTTP response"}; }

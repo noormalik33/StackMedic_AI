@@ -1,0 +1,20 @@
+@page "/profile"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@using Microsoft.AspNetCore.Components.Authorization
+<h1>My profile</h1>
+<div class="profile-grid">
+    <section class="sm-panel">
+        <AuthorizeView><AccountIdentity User="context.User" Editor="true" @key="context.User" /></AuthorizeView>
+    </section>
+    <div>
+        <section class="sm-panel" id="appearance">
+            <h2>Appearance</h2>
+            <p>Set the theme for this device.</p>
+            <button type="button" class="quiet swatch" data-theme-choice="light"><Glyph Name="sun" /> Sapphire Glass</button>
+            <button type="button" class="quiet swatch" data-theme-choice="dark"><Glyph Name="moon" /> Midnight Royal</button>
+        </section>
+        <section class="sm-panel"><h2>Session</h2>
+        @if (DeviceState.Network.IsDevice) { <p class="meta">API · @DeviceState.Network.Backend</p> }
+        <SignOut /></section>
+    </div>
+</div>

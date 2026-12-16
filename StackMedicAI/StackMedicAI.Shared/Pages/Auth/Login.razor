@@ -1,0 +1,93 @@
+@using System
+@using System.Collections.Generic
+@using System.Linq
+@using System.Threading.Tasks
+@using Microsoft.AspNetCore.Components
+@using Microsoft.AspNetCore.Components.Web
+@using StackMedicAI.Application.DTOs
+@using StackMedicAI.Shared.Services
+@using Microsoft.AspNetCore.Components.Forms
+
+@page "/login"
+
+@inject AuthApiService Auth
+@inject CustomAuthStateProvider State
+@inject NavigationManager Nav
+@inject IFormFactor Device
+
+<div class="sm-panel sm-auth">
+
+    <span class="eyebrow">Workspace access</span><h1>Welcome back</h1><p>Sign in with your StackMedicAI account.</p>
+
+    <BackendSettings />
+    @if (LoginError == "session") { <p role="alert">Your session expired or access changed. Please sign in again.</p> }
+    @if (Device.GetFormFactor() == "Web")
+    {
+        <form method="post" action="/session/login">
+            <AntiforgeryToken />
+            <input type="hidden" name="returnUrl" value="@ReturnUrl" />
+            <label for="email">Email</label>
+            <input id="email" name="email" type="email" autocomplete="username" required />
+            <label for="password">Password</label>
+            <span class="secret-field"><input id="password" name="password" type="password" autocomplete="current-password" required /><button type="button" data-password class="icon" title="Show password" aria-label="Show password" aria-pressed="false"><Glyph Name="eye" /></button></span>
+            <button type="submit">Continue</button>
+        </form>
+        @if (LoginError is not null)
+        {
+            <p role="alert">@(LoginError == "credentials" ? "Invalid email or password." : "Sign-in unavailable. Please try again.")</p>
+        }
+    }
+    else
+    {
+    <form @onsubmit="Submit" @onsubmit:preventDefault><label for="device-email">Email</label>
+    <input id="device-email" autocomplete="username" required type="email" @bind="email" />
+
+    <label for="device-password">Password</label>
+    <span class="secret-field"><input id="device-password" autocomplete="current-password" required type="password" @bind="password" /><button type="button" data-password class="icon" title="Show password" aria-label="Show password" aria-pressed="false"><Glyph Name="eye" /></button></span>
+
+    <button type="submit" disabled="@(busy || DeviceState.Offline)">
+        Continue
+    </button>
+
+    <p role="alert">@error</p></form>
+    }
+
+    <a href="/register">Create account</a>
+
+</div>
+
+@implements IDisposable
+@code {
+    protected override void OnInitialized() => DeviceState.ModeChanged += ConnectionChanged;
+    private void ConnectionChanged() => _ = InvokeAsync(StateHasChanged);
+    public void Dispose() => DeviceState.ModeChanged -= ConnectionChanged;
+    [SupplyParameterFromQuery] private string? ReturnUrl { get; set; }
+    [SupplyParameterFromQuery(Name = "error")] private string? LoginError { get; set; }
+    private string email = "";
+    private string password = "";
+    private string error = "";
+    private bool busy;
+
+    private async Task Submit()
+    {
+        busy = true;
+        error = "";
+
+        try
+        {
+            var session = await Auth.LoginAsync(new(email, password));
+
+            State.Refresh();
+
+            Nav.NavigateTo(session.Role == "Admin" ? "/admin" : "/dashboard");
+        }
+        catch (Exception)
+        {
+            error = "Sign-in failed. Check your credentials and connection.";
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+}

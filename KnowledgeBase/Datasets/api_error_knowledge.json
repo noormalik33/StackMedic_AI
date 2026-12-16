@@ -1,0 +1,112 @@
+[
+  {
+    "title": "HTTP 400",
+    "content": "A 400 response indicates a request the server considers invalid. Compare required fields and types with the API contract; inspect validation details.",
+    "sourceUrl": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status/400"
+  },
+  {
+    "title": "HTTP 401",
+    "content": "Authentication credentials are missing or invalid. Confirm the authentication scheme and token expiry. Do not log tokens.",
+    "sourceUrl": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status/401"
+  },
+  {
+    "title": "HTTP 403",
+    "content": "The server refuses the request. Check authorization policies and permissions; do not assume a new token grants access.",
+    "sourceUrl": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status/403"
+  },
+  {
+    "title": "HTTP 404",
+    "content": "The route or resource may be absent. Check base URL, route parameters and resource existence.",
+    "sourceUrl": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status/404"
+  },
+  {
+    "title": "HTTP 429",
+    "content": "A rate limit may have been reached. Respect retry guidance and avoid rapid repeated requests.",
+    "sourceUrl": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status/429"
+  },
+  {
+    "title": "HTTP 500",
+    "content": "An unexpected server failure occurred. An HTTP status alone cannot establish the cause; inspect authorized exception logs.",
+    "sourceUrl": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status/500"
+  },
+  {
+    "title": "HTTP 503",
+    "content": "The service is unavailable. Check service health and maintenance state; respect any retry guidance.",
+    "sourceUrl": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status/503"
+  },
+  {
+    "title": "HTTP 405 Method Not Allowed",
+    "content": "The resource does not support the request method. Compare the registered verb and route with the API contract and the server’s Allow header. Check proxy routing before changing the client.",
+    "sourceUrl": "https://www.rfc-editor.org/rfc/rfc9110.html#section-15.5.6"
+  },
+  {
+    "title": "HTTP 408 Request Timeout",
+    "content": "The server did not receive a complete request in time. Compare upload duration, connection reuse and request-read timeouts. A local client timeout alone does not establish an HTTP 408.",
+    "sourceUrl": "https://www.rfc-editor.org/rfc/rfc9110.html#section-15.5.9"
+  },
+  {
+    "title": "HTTP 409 Conflict",
+    "content": "The request conflicts with current resource state. Review the conflict detail, current version and concurrent updates. Confirm the intended state before considering another write.",
+    "sourceUrl": "https://www.rfc-editor.org/rfc/rfc9110.html#section-15.5.10"
+  },
+  {
+    "title": "HTTP 415 Unsupported Media Type",
+    "content": "The server rejected the request format or content coding. Compare the declared Content-Type and Content-Encoding with the actual serialization and supported formats for this route.",
+    "sourceUrl": "https://www.rfc-editor.org/rfc/rfc9110.html#section-15.5.16"
+  },
+  {
+    "title": "HTTP 422 Unprocessable Content",
+    "content": "The server understood the media type and syntax but could not process the instructions. Compare field constraints, related records and business rules against validation details.",
+    "sourceUrl": "https://www.rfc-editor.org/rfc/rfc9110.html#section-15.5.21"
+  },
+  {
+    "title": "HTTP 502 Bad Gateway",
+    "content": "A gateway received an invalid upstream response. Correlate gateway and service logs for protocol errors, resets or malformed headers. This code alone cannot identify the failing dependency.",
+    "sourceUrl": "https://www.rfc-editor.org/rfc/rfc9110.html#section-15.6.3"
+  },
+  {
+    "title": "HTTP 504 Gateway Timeout",
+    "content": "A gateway waited too long for an upstream response. Compare gateway deadlines, upstream request durations and dependency latency. Verify outcomes before retrying any operation with side effects.",
+    "sourceUrl": "https://www.rfc-editor.org/rfc/rfc9110.html#section-15.6.5"
+  },
+  {
+    "title": "Latency and response time",
+    "content": "Compare repeated measurements from the same location and payload size with the latency threshold. Separate DNS lookup, TCP connection, TLS negotiation, first byte and transfer time. A long total duration alone cannot isolate server processing.",
+    "sourceUrl": "https://curl.se/libcurl/c/CURLINFO_TOTAL_TIME.html"
+  },
+  {
+    "title": "DNS resolution failures",
+    "content": "A network failure during host lookup occurs before the HTTP exchange. Check the configured hostname, resolver availability, DNS records and split network views from the application environment. Distinguish proxy lookup from origin lookup.",
+    "sourceUrl": "https://curl.se/libcurl/c/libcurl-errors.html"
+  },
+  {
+    "title": "TLS certificate identity",
+    "content": "For a secure connection failure, compare the intended service hostname with certificate subject alternative names. Check chain trust, validity dates and system time separately. Keep certificate verification enabled.",
+    "sourceUrl": "https://www.rfc-editor.org/rfc/rfc9525.html"
+  },
+  {
+    "title": "Network connection failures",
+    "content": "Distinguish host lookup failure from inability to connect to a resolved host or proxy. Review destination port, listener availability, routing and egress policy in the caller’s environment. A refused connection and a timeout suggest different investigations.",
+    "sourceUrl": "https://curl.se/libcurl/c/CURLINFO_CONNECT_TIME.html"
+  },
+  {
+    "title": "JWT authentication",
+    "content": "For HTTP 401 authentication failures, check the approved signature algorithm, key selection, issuer, intended audience and expiry using trusted validation logs. Never paste tokens or signing keys into prompts or logs.",
+    "sourceUrl": "https://www.rfc-editor.org/rfc/rfc8725.html"
+  },
+  {
+    "title": "Database failures",
+    "content": "A server failure alone cannot prove a database outage. Inspect sanitized SQLSTATE values. PostgreSQL class 08 indicates connection exceptions, class 23 integrity constraints and class 40 transaction rollback. Compare pool utilization and dependency timing.",
+    "sourceUrl": "https://www.postgresql.org/docs/current/errcodes-appendix.html"
+  },
+  {
+    "title": "CORS browser failures",
+    "content": "When the browser blocks a response, compare the requesting origin, allowed origin, method and requested headers. Review OPTIONS preflight results and credential policy. A successful server-side API test cannot establish browser access.",
+    "sourceUrl": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS"
+  },
+  {
+    "title": "Upstream service troubleshooting",
+    "content": "For gateway or server failure, correlate upstream address, status, connection time, header time and response time per attempt with dependency logs. Distinguish connection delays from slow application responses and repeated upstream attempts.",
+    "sourceUrl": "https://nginx.org/en/docs/http/ngx_http_upstream_module.html"
+  }
+]

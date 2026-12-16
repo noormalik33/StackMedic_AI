@@ -1,0 +1,38 @@
+@page "/admin/reports"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize(Roles="Admin")]
+@using StackMedicAI.Application.DTOs
+@using StackMedicAI.Shared.Pages.Developer
+@inject StackMedicAI.Shared.Services.ApiClient Api
+<div class="head"><h1>System reports</h1><button class="quiet" disabled="@busy" @onclick="Load">Refresh</button></div>
+@if (busy) { <LoadingState /> }
+else if (report == null) { <p role="alert">Unable to load system reports.</p> }
+else {
+    <div class="cards">
+        <Distribution Title="Execution source" Items="@(new[]{("Manual",report.Manual),("Automatic",report.Automatic),("Unknown",report.Tests-report.Manual-report.Automatic)})"/>
+        <Distribution Title="AI reports" Items="@(new[]{("Completed",report.Completed),("Failed",report.FailedReports),("Processing",report.Processing),("Pending",report.Pending)})"/>
+    </div>
+    <h2>Recent operations</h2>
+    <LocalTimes>
+        @if (report.Activity.Length == 0) { <p class="sm-panel">No operations recorded yet.</p> }
+        else
+        {
+            <div class="datawrap"><table><thead><tr><th>Created</th><th>Endpoint</th><th>Operation</th><th>Status</th></tr></thead><tbody>
+            @foreach (var x in report.Activity) {
+                <tr><td data-label="Created"><LocalTimestamp Value="x.At" /></td><td data-label="Endpoint">@x.Endpoint</td><td data-label="Operation">@x.Kind</td><td data-label="Status"><StatusPill Value="@x.Outcome" /></td></tr>
+            }
+            </tbody></table></div>
+        }
+    </LocalTimes>
+}
+@code {
+    private DashboardDto? report;
+    private bool busy;
+    protected override Task OnInitializedAsync() => Load();
+    private async Task Load()
+    {
+        busy = true;
+        try { report = await Api.GetAsync<DashboardDto>("api/admin/reports"); }
+        catch { report = null; }
+        finally { busy = false; }
+    }
+}

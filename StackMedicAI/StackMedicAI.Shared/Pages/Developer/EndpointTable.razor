@@ -1,0 +1,27 @@
+@using StackMedicAI.Application.DTOs
+@{ var rows = Items.ToList(); }
+<PageBar Count="rows.Count" @bind-Page="page" />
+<div class="datawrap">
+<table><thead><tr><th>Endpoint</th><th>Expected</th><th>Monitoring</th><th>Actions</th></tr></thead>
+<tbody>
+@foreach (var e in rows.Skip(Math.Min(page,(rows.Count-1)/10)*10).Take(10))
+{
+    <tr @key="e.Id">
+        <td><span class="verb"><Glyph Name="code" /> @e.HttpMethod</span> <strong>@e.Name</strong><br /><code>@e.Url</code></td>
+        <td data-label="Expected">HTTP @e.ExpectedStatusCode · @e.ResponseThresholdMs ms</td>
+        <td data-label="Monitoring"><StatusPill Value="@(e.MonitoringEnabled ? "Enabled" : "Disabled")" /></td>
+        <td><div class="tools">
+            <a href="@($"/api-tester?endpointId={e.Id}")">@(DeviceState.Offline ? "Saved settings" : "Configure & test")</a>
+            @if (Delete.HasDelegate) { <ConfirmAction Disabled="Busy" Message="@($"Remove {e.Name} and its related records? This cannot be undone.")" Confirm="() => Delete.InvokeAsync(e.Id)" /> }
+            else { <a href="@($"/projects/{e.ProjectId}")">Project</a> }
+        </div></td>
+    </tr>
+}
+</tbody></table>
+</div>
+@code {
+    private int page;
+    [Parameter] public IEnumerable<EndpointDto> Items { get; set; } = [];
+    [Parameter] public EventCallback<Guid> Delete { get; set; }
+    [Parameter] public bool Busy { get; set; }
+}

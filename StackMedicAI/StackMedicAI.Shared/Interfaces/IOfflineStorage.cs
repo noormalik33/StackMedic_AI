@@ -1,0 +1,1 @@
+namespace StackMedicAI.Shared.Interfaces; public interface IOfflineStorage { Task SaveAsync(string key,string json); Task<string?> ReadAsync(string key); Task ClearAsync(); Task RemoveAsync(string key); }

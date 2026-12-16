@@ -1,0 +1,17 @@
+@page "/"
+@using Microsoft.AspNetCore.Components.Authorization
+<section class="sm-panel sm-auth">
+    <Glyph Name="pulse" /><h1>StackMedicAI</h1>
+    <AuthorizeView>
+        <Authorized>
+            <p>Signed in as @context.User.Identity?.Name</p>
+            <a class="primary" href="@(context.User.IsInRole("Admin") ? "/admin" : "/dashboard")">Open dashboard <Glyph Name="arrow" /></a>
+            <a href="/profile">Manage profile</a>
+        </Authorized>
+        <NotAuthorized>
+            <p>Sign in to investigate incidents or create your developer workspace.</p>
+            <a class="primary" href="/login">Sign in <Glyph Name="arrow" /></a>
+            <a href="/register">Create an account</a>
+        </NotAuthorized>
+    </AuthorizeView>
+</section>

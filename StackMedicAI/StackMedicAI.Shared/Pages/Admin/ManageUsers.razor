@@ -1,0 +1,92 @@
+@page "/admin/users"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize(Roles = "Admin")]
+@using StackMedicAI.Application.DTOs
+@inject StackMedicAI.Shared.Services.ApiClient Api
+
+<h1>Registered users</h1>
+<p>Identity does not store registration dates. Admin takes precedence when a user has both roles.</p>
+<form class="sm-run-filters" @onsubmit="Search" @onsubmit:preventDefault>
+    <label>Name or email<input type="search" @bind="search" maxlength="200" /></label>
+    <label>Role membership<select @bind="role"><option value="">All roles</option>
+        <option>Developer</option><option>Admin</option></select></label>
+<button type="submit" disabled="@busy"><Glyph Name="search" /> Search</button></form>
+@if (busy) { <LoadingState Label="Updating users…" /> }
+@if (error != null) { <p role="alert">@error</p> }
+@if (message != null) { <p role="status">@message</p> }
+@if (!busy && error == null && rows.Count == 0) { <p>No users match these filters.</p> }
+@if (rows.Count > 0)
+{
+<div class="datawrap"><table><thead><tr><th>Account</th><th>Membership</th><th>Access</th></tr></thead><tbody>
+@foreach (var user in rows.Take(20))
+{
+    <tr @key="user.Id">
+        <td><div class="identity"><Avatar Name="@(string.IsNullOrWhiteSpace(user.FullName) ? user.Email : user.FullName)" />
+            <div><strong>@user.FullName @(user.Self ? "(you)" : "")</strong>
+            <p>@user.Email · @(user.EmailConfirmed ? "Verified" : "Unconfirmed")</p></div></div></td>
+        <td data-label="Membership">
+        <div class="sm-run-meta">@if (user.Admin) { <StatusPill Value="Admin" /> } @if (user.Developer) { <StatusPill Value="Developer" /> } @if (!user.Admin && !user.Developer) { <StatusPill Value="Unassigned" /> }</div>
+        </td><td data-label="Access">
+        @if (!user.Self)
+        {
+            @if (confirm == user.Id)
+            {
+                <p>Change @user.Email to @(user.Admin ? "Developer" : "Admin")? They will need to sign in again.</p>
+                <button disabled="@busy" @onclick="() => Update(user)">Confirm change</button>
+                <button disabled="@busy" @onclick="() => confirm = null">Cancel</button>
+            }
+            else
+            {
+                <button disabled="@busy" @onclick="() => confirm = user.Id">@(user.Admin ? "Remove Admin access" : "Grant Admin access")</button>
+            }
+        }
+        else { <a href="/profile">My profile</a> }
+        </td></tr>
+}
+</tbody></table></div>
+}
+<button disabled="@(busy || page == 0)" @onclick="() => Load(page - 1)">Previous</button>
+Page @(page + 1)
+<button disabled="@(busy || rows.Count <= 20)" @onclick="() => Load(page + 1)">Next</button>
+
+@code {
+    [CascadingParameter] public Action<string>? Notify { get; set; }
+    private List<AccountRow> rows = [];
+    private string search = "", role = "", query = "";
+    private string? error, message;
+    private Guid? confirm;
+    private bool busy;
+    private int page;
+    protected override Task OnInitializedAsync() => Search();
+    private Task Search()
+    {
+        query = $"search={Uri.EscapeDataString(search)}&role={role}";
+        return Load(0);
+    }
+    private async Task Load(int number)
+    {
+        busy = true;
+        confirm = null;
+        error = message = null;
+        try
+        {
+            rows = await Api.GetAsync<List<AccountRow>>($"api/admin/users?{query}&page={number}");
+            page = number;
+        }
+        catch { rows.Clear(); error = "Could not load users. Check your session and retry Search."; }
+        finally { busy = false; }
+    }
+    private async Task Update(AccountRow user)
+    {
+        busy = true;
+        error = message = null;
+        try
+        {
+            await Api.SendAsync(HttpMethod.Put, $"api/admin/users/{user.Id}/role",
+                new RoleChange(user.Admin ? "Developer" : "Admin"));
+            await Load(page);
+            message = "Role updated. The user must sign in again."; Notify?.Invoke("Role updated.");
+        }
+        catch { error = "Role change could not be confirmed. Refresh the list and check admin permissions."; }
+        finally { busy = false; confirm = null; }
+    }
+}

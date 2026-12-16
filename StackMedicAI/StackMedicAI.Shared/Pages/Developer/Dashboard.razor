@@ -1,0 +1,72 @@
+@page "/dashboard"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize(Roles = "Developer")]
+@using StackMedicAI.Application.DTOs
+@using StackMedicAI.Shared.Services
+@inject DashboardApiService Api
+@inject SignalRService Realtime
+@implements IDisposable
+
+<div class="head hero-heading">
+    <div><span class="eyebrow">Developer workspace</span><h1>Workspace overview</h1></div>
+    <div class="tools">
+        <button class="quiet" disabled="@busy" @onclick="Load"><Glyph Name="refresh" /> @(busy ? "Updating…" : "Refresh")</button>
+        @if (!DeviceState.Offline) { <a class="primary" href="/api-tester"><Glyph Name="play" /> Run API test</a> }
+    </div>
+</div>
+<nav class="action-strip" aria-label="Quick actions">
+    @if (!DeviceState.Offline) {
+        <a href="/create-project"><Glyph Name="plus" /> New project</a>
+        <a href="/register-endpoint"><Glyph Name="nodes" /> Register endpoint</a>
+    }
+    <a href="/test-history"><Glyph Name="history" /> Test history</a>
+    <a href="/diagnostics"><Glyph Name="spark" /> AI diagnostics</a>
+    <a href="/monitoring"><Glyph Name="pulse" /> Monitoring</a>
+    @if (!DeviceState.Offline) {
+        <a href="/incidents"><Glyph Name="alert" /> Incidents</a>
+        <a href="/notifications"><Glyph Name="bell" /> Notifications</a>
+    }
+</nav>
+
+@if (busy) { @if (data == null) { <LoadingState Label="Loading workspace…" /> } }
+@if (error) { <p role="alert">@(DeviceState.Offline ? "No saved dashboard available. Connect to sync this account." : "Dashboard unavailable. Check your connection and session, then retry.")</p> }
+@if (data != null)
+{
+    <LocalTimes>
+        <p role="status"><StatusPill Value="@(DeviceState.Offline || Api.IsOffline ? "Offline read-only" : "Online")" /> · Last synchronized
+            <LocalTimestamp Value="Api.LastSynchronized?.UtcDateTime" /></p>
+        <DashboardSummary Data="data" />
+    </LocalTimes>
+}
+
+@code {
+    private DashboardDto? data;
+    private bool busy, error, pending, disposed;
+    protected override async Task OnInitializedAsync()
+    {
+        Realtime.TestCompleted += OnTest;
+        Realtime.Changed += OnChange;
+        await Load();
+        // The persistent notification component owns the shared connection.
+    }
+    private void OnTest(TestResultDto _) => OnChange();
+    private void OnChange() => _ = InvokeAsync(async () => { await Load(); StateHasChanged(); });
+    private async Task Load()
+    {
+        if (disposed) return;
+        if (busy) { pending = true; return; }
+        busy = true;
+        do
+        {
+            pending = error = false;
+            try { data = await Api.GetAsync(); }
+            catch { error = true; data = null; }
+        } while (pending && !disposed);
+        busy = false;
+    }
+    public void Dispose()
+    {
+        disposed = true;
+        Realtime.TestCompleted -= OnTest;
+        Realtime.Changed -= OnChange;
+    }
+}

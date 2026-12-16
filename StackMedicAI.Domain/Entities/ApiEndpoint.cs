@@ -1,0 +1,3 @@
+using StackMedicAI.Domain.Enums;
+namespace StackMedicAI.Domain.Entities;
+public class ApiEndpoint { public Guid Id {get;set;} = Guid.NewGuid(); public DateTime CreatedAt {get;set;} = DateTime.UtcNow; public Guid ProjectId {get;set;} public string Name {get;set;} = ""; public string Url {get;set;} = ""; public string HttpMethod {get;set;} = "GET"; public int ExpectedStatusCode {get;set;} = 200; public int TimeoutSeconds {get;set;} = 10; public int ResponseThresholdMs {get;set;} = 1000; public string? RequestHeaders {get;set;} public string? QueryParameters {get;set;} public string? RequestBody {get;set;} public bool MonitoringEnabled {get;set;} public int MonitoringIntervalSeconds {get;set;} = 60; public DateTime? LastMonitoredAt {get;set;} }

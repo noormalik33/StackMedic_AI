@@ -1,0 +1,59 @@
+@page "/knowledge"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@using StackMedicAI.Application.DTOs
+@inject StackMedicAI.Shared.Services.KnowledgeApiService Api
+
+<h1>Knowledge base</h1>
+<p>Browse approved troubleshooting guides and their original references.</p>
+<div class="sm-run-filters"><label>Search approved articles<input type="search" @bind="filter" @bind:event="oninput" placeholder="HTTP status or topic" /></label>
+<label>Category<select @bind="category"><option value="">All categories</option>
+    @foreach (var group in items.Select(x => Category(x.Title)).Distinct().Order()) { <option>@group</option> }
+</select></label>
+<button class="quiet" disabled="@busy" @onclick="Load"><Glyph Name="refresh" /> Refresh</button></div>
+@if (busy) { <LoadingState Label="Loading approved documents…" /> }
+else if (failed) { <p role="alert">Could not load knowledge. Check your connection and retry.</p> }
+else
+{
+    var visible = items.Where(x => (category.Length == 0 || Category(x.Title) == category) && $"{x.Title} {x.Content}".Contains(filter.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
+    <p>@visible.Count of @items.Count approved documents</p>
+    @if (visible.Count == 0) { <p>No matching articles available.</p> }
+    <div class="cards">
+    @foreach (var doc in visible)
+    {
+        <article class="sm-panel">
+            <div class="between"><small>@Category(doc.Title)</small><StatusPill Value="Approved" /></div>
+            <h2><Glyph Name="book" /> @doc.Title</h2>
+            <p>@doc.Content</p>
+            @if (Uri.TryCreate(doc.SourceUrl, UriKind.Absolute, out var uri) && uri.Scheme == "https" && uri.UserInfo.Length == 0 && uri.Query.Length == 0)
+            {
+                <a href="@uri.AbsoluteUri" target="_blank" rel="noopener noreferrer">@uri.Host <Glyph Name="arrow" /></a>
+            }
+        </article>
+    }
+    </div>
+}
+
+@code {
+    private List<KnowledgeDto> items = [];
+    private bool busy, failed;
+    private string category = "";
+    private static string Category(string title)
+    {
+        var value = title.ToLowerInvariant();
+        if (value.Contains("401") || value.Contains("403") || value.Contains("jwt")) return "Authentication";
+        if (value.Contains("latency") || value.Contains("timeout")) return "Performance";
+        if (value.Any(char.IsDigit)) return "HTTP status";
+        if (value.Contains("database")) return "Database";
+        return "Connectivity";
+    }
+    private string filter = "";
+    protected override Task OnInitializedAsync() => Load();
+    private async Task Load()
+    {
+        busy = true;
+        failed = false;
+        try { items = await Api.ListAsync(); }
+        catch { failed = true; }
+        finally { busy = false; }
+    }
+}

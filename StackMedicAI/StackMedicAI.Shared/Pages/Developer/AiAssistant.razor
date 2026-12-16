@@ -1,0 +1,152 @@
+@page "/ai-assistant"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize(Roles = "Developer")]
+@using StackMedicAI.Application.DTOs
+@using StackMedicAI.Shared.Services
+@inject DiagnosticApiService DiagnosticsApi
+@inject TestingApiService Tests
+
+<div class="head"><h1>AI assistant</h1><button class="quiet" disabled="@busy" @onclick="Load"><Glyph Name="refresh" /> Refresh</button></div>
+<p>Explore an incident through guided questions. Answers come from the latest saved diagnostic.</p>
+@if (error != null) { <p role="alert">@error</p> }
+@if (busy && rows.Count == 0) { <LoadingState /> }
+else if (rows.Count == 0 && error == null)
+{
+    <section class="empty"><Glyph Name="spark"/><h2>Nothing to investigate yet</h2><p>Run a test or explore read-only suggestions in the API tester.</p><a class="primary" href="/api-tester">Open API tester</a></section>
+}
+else if (rows.Count > 0)
+{
+    <div class="conversation">
+        <section class="sm-panel">
+            <h2>Incident context</h2>
+            <label>Recent incidents
+                <select disabled="@busy" @bind="selected" @bind:after="Reset">
+                    @foreach (var row in rows)
+                    {
+                        <option value="@row.IncidentId">@row.Run?.ProjectName / @row.Run?.EndpointName · @row.Status · @(row.IncidentId.ToString()[..8])</option>
+                    }
+                </select>
+            </label>
+            @if (Current is { } item)
+            {
+                <LocalTimes><RunHeader Run="item.Run" CreatedAt="item.Run?.CreatedAt" StatusCode="item.Run?.StatusCode" Duration="item.Run?.ResponseTimeMs" /></LocalTimes>
+                <StatusPill Value="@item.Status" />
+                <hr />
+                <p><a href="@($"/incidents/{selected}")">Incident details <Glyph Name="arrow" /></a></p>
+                <p><a href="@($"/diagnostics/{selected}")">Report history and generation <Glyph Name="arrow" /></a></p>
+                <a href="/knowledge">Knowledge base <Glyph Name="arrow" /></a>
+            }
+        </section>
+        @if (Current is { } report)
+        {
+            var info = DiagnosticContent.Read(report);
+            <section class="sm-panel chat">
+                <div class="between"><h2><Glyph Name="spark" /> StackMedicAI</h2><small>Incident assistant</small></div>
+                <div aria-live="polite">
+                @if (report.Status != "Completed")
+                {
+                    <DiagnosticSections Report="report" Content="info" />
+                    <p><a href="@($"/diagnostics/{selected}")">Check diagnostic status <Glyph Name="arrow" /></a></p>
+                }
+                @foreach (var turn in turns)
+                {
+                    <div class="ask">@turn</div>
+                    <div class="answer">
+                        <Glyph Name="spark" />
+                        <div>
+                        @if (turn == Suggestions)
+                        {
+                            @foreach (var idea in ideas) { <p><span class="verb">@idea.Method</span> <strong>@idea.Name</strong> · @idea.Rationale</p> }
+                            <small>Based on saved endpoint settings. No tests have been run.</small>
+                            <p><a href="@($"/api-tester?endpointId={report.Run?.EndpointId}")">Review in API tester <Glyph Name="arrow" /></a></p>
+                        }
+                        else if (turn == Questions[3])
+                        {
+                            @foreach (var url in info.Sources) { <p><a href="@url" target="_blank" rel="noopener noreferrer">@url</a></p> }
+                            @if (info.Sources.Count == 0) { <p>No references were cited for this report.</p> }
+                        }
+                        else
+                        {
+                            var lines = turn == Questions[0] ? info.ObservedFacts : turn == Questions[1] ? info.PossibleCauses : info.RecommendedSteps;
+                            @if (turn == Questions[0]) { <p>@report.IncidentSummary</p> }
+                            @if (turn == Questions[1]) { <strong>Hypotheses to verify</strong> }
+                            @if (lines.Count == 0) { <p>No further details were recorded.</p> }
+                            else { <ul>@foreach (var line in lines) { <li>@line</li> }</ul> }
+                            @if (turn != Questions[0]) { <p class="uncertainty">@(info.Uncertainty ?? "Verify against independent evidence.")</p> }
+                        }
+                        </div>
+                    </div>
+                }
+                @if (busy) { <LoadingState Label="Working on your request…" /> }
+                </div>
+                @if (report.Status == "Completed")
+                {
+                    <form class="composer" @onsubmit="Send" @onsubmit:preventDefault>
+                        <select aria-label="Choose a guided question" @bind="prompt">
+                            @foreach (var question in Questions) { <option>@question</option> }
+                            @if (report.Run != null && !DeviceState.Offline) { <option>@Suggestions</option> }
+                        </select>
+                        <button type="submit" disabled="@busy" aria-label="Ask selected question" title="Ask selected question"><Glyph Name="arrow" /></button>
+                    </form>
+                }
+                <div class="tools">
+                    @if (report.Status == "Completed")
+                    {
+                        @foreach (var question in Questions)
+                        {
+                            <button class="quiet" disabled="@busy" @onclick="() => Ask(question)">@question</button>
+                        }
+                    }
+                    @if (report.Run != null)
+                    {
+                        <button disabled="@(busy || DeviceState.Offline)" @onclick="() => Suggest(report.Run.EndpointId)">@Suggestions</button>
+                    }
+                </div>
+            </section>
+        }
+    </div>
+}
+@code {
+    private static readonly string[] Questions = ["What happened?", "What might explain it?", "What should I check?", "Show supporting sources"];
+    private const string Suggestions = "Suggest read-only tests";
+    private string prompt = Questions[1];
+    private async Task Send()
+    {
+        if (prompt == Suggestions && Current?.Run != null && !DeviceState.Offline) await Suggest(Current.Run.EndpointId);
+        else if (Questions.Contains(prompt)) Ask(prompt);
+    }
+    private readonly List<string> turns = [];
+    private List<DiagnosticDto> rows = [];
+    private List<TestSuggestionDto> ideas = [];
+    private Guid selected;
+    private DiagnosticDto? Current => rows.FirstOrDefault(x => x.IncidentId == selected);
+    private string? error;
+    private bool busy;
+    protected override Task OnInitializedAsync() => Load();
+    private void Ask(string question) { turns.Remove(question); turns.Add(question); }
+    private void Reset()
+    {
+        prompt = Questions[1]; ideas.Clear(); turns.Clear(); error = null;
+        if (Current?.Status == "Completed") Ask(Questions[0]);
+    }
+    private async Task Load()
+    {
+        busy = true;
+        try
+        {
+            rows = (await DiagnosticsApi.ListAsync()).OrderByDescending(r => r.CreatedAt ?? r.IncidentCreatedAt)
+                .DistinctBy(r => r.IncidentId).ToList();
+            if (Current == null) selected = rows.FirstOrDefault()?.IncidentId ?? Guid.Empty;
+            Reset();
+        }
+        catch { rows.Clear(); error = "Cannot load incidents. Check your session and refresh."; }
+        finally { busy = false; }
+    }
+    private async Task Suggest(Guid endpoint)
+    {
+        if (busy) return;
+        busy = true; error = null;
+        try { if (ideas.Count == 0) ideas = await Tests.GenerateAsync(endpoint); Ask(Suggestions); }
+        catch { error = "Suggestions unavailable. Check the endpoint and retry later."; }
+        finally { busy = false; }
+    }
+}

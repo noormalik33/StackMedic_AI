@@ -1,0 +1,82 @@
+@using System.Text.Json
+@using StackMedicAI.Shared.Pages.Developer
+@inject StackMedicAI.Shared.Services.ApiClient Api
+<div class="head"><h1>@Title</h1><button disabled="@busy" class="quiet" @onclick="Load"><Glyph Name="refresh" /> Refresh</button></div>
+@if (busy) { <LoadingState /> }
+else if (failed) { <p role="alert">Unable to load @Title. Check admin access and refresh.</p> }
+else if (Resource == "settings")
+{
+    <section class="sm-panel"><h2>API mode</h2><p>@Text(settings, "mode")</p><small>Read-only server configuration</small></section>
+}
+else
+{
+    <input type="search" @bind="filter" @bind:event="oninput" @bind:after="Reset" placeholder="Search records" aria-label="Search records" />
+    var visible = rows.Where(x => Fields.Any(f => Text(x, f.Key).Contains(filter.Trim(),StringComparison.OrdinalIgnoreCase))).ToList();
+    @if (visible.Count == 0) { <p class="sm-panel">No matching records.</p> }
+    else
+    {
+        <LocalTimes>
+            <div class="datawrap"><table><thead><tr>@foreach (var f in Fields) { <th>@f.Label</th> }</tr></thead><tbody>
+                @foreach (var row in visible.Skip(offset).Take(20))
+                {
+                    <tr>
+                    @foreach (var f in Fields)
+                    {
+                        var value = Text(row, f.Key);
+                        <td data-label="@f.Label">
+                        @if (f.Key == "createdAt" && DateTime.TryParse(value,null,System.Globalization.DateTimeStyles.RoundtripKind,out var date))
+                        { <LocalTimestamp Value="date" /> }
+                        else if (f.Key is "status" or "monitoringEnabled" or "approved") { <StatusPill Value="@value" /> }
+                        else { @value }
+                        </td>
+                    }
+                    </tr>
+                }
+            </tbody></table></div>
+        </LocalTimes>
+        <div class="pager"><button disabled="@(offset == 0)" class="quiet" @onclick="() => offset -= 20">Previous</button>
+        @(offset+1)–@Math.Min(offset+20,visible.Count) of @visible.Count
+        <button class="quiet" disabled="@(offset+20 >= visible.Count)" @onclick="() => offset += 20">Next</button></div>
+    }
+}
+@code {
+    [Parameter] public string Title { get; set; } = "";
+    [Parameter] public string Resource { get; set; } = "";
+    private (string Key,string Label)[] Fields => Resource switch
+    {
+        "projects" => [("name","Project"),("description","Description"),("userId","Owner ID"),("createdAt","Created")],
+        "endpoints" => [("name","Endpoint"),("httpMethod","Method"),("projectId","Project ID"),("monitoringEnabled","Monitoring")],
+        "incidents" => [("summary","Incident"),("status","Status"),("testRunId","Run ID"),("createdAt","Opened")],
+        _ => [("content","Solution"),("approved","Approval"),("incidentId","Incident ID"),("createdAt","Created")]
+    };
+    private JsonElement[] rows = [];
+    private JsonElement settings;
+    private string filter = "";
+    private int offset;
+    private bool busy, failed;
+    private void Reset() => offset = 0;
+    private static string Text(JsonElement x, string key)
+    {
+        if (!x.TryGetProperty(key,out var v)) return "—";
+        if (key == "status" && v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var status)) return ((StackMedicAI.Domain.Enums.IncidentStatus)status).ToString();
+        if (key == "approved") return v.GetBoolean() ? "Approved" : "Pending";
+        if (key == "monitoringEnabled") return v.GetBoolean() ? "Enabled" : "Disabled";
+        return v.ToString();
+    }
+    protected override Task OnInitializedAsync() => Load();
+    private async Task Load()
+    {
+        Reset(); busy = true; failed = false;
+        try {
+            var response = await Api.GetAsync<JsonElement>($"api/admin/{Resource}");
+            if (Resource == "settings")
+            {
+                if (response.ValueKind != JsonValueKind.Object) failed = true;
+                else settings = response;
+            }
+            else rows = response.EnumerateArray().ToArray();
+        }
+        catch { failed = true; }
+        finally { busy = false; }
+    }
+}

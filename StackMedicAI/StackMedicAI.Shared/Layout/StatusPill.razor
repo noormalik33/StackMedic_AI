@@ -1,0 +1,11 @@
+<span class="pill @Tone">@Value</span>
+@code {
+    [Parameter] public string? Value { get; set; }
+    string Tone => Value switch {
+        "Healthy" or "Passed" or "Enabled" or "Resolved" or "Completed" or "Approved" or "Online" or "Indexed" => "ok",
+        "Critical" or "Failed" or "Open" => "bad",
+        "Degraded" or "Major" or "Warning" or "Investigating" or "Offline read-only" or "Pending" => "warn",
+        "Automatic" or "Processing" or "Unread" or "Admin" => "info",
+        _ => ""
+    };
+}

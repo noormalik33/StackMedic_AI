@@ -1,0 +1,1 @@
+using Microsoft.EntityFrameworkCore; namespace StackMedicAI.Infrastructure.Persistence.Seed; public class DatabaseSeeder(AppDbContext db){public Task MigrateAsync(CancellationToken ct=default)=>db.Database.MigrateAsync(ct);}

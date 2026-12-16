@@ -1,0 +1,114 @@
+@page "/notifications"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize(Roles = "Developer")]
+@using StackMedicAI.Application.DTOs
+@using StackMedicAI.Shared.Services
+@implements IDisposable
+@inject NotificationApiService Api
+@inject SignalRService Realtime
+
+<h1>Notifications</h1>
+<p>Failures, recoveries and diagnostic updates for your endpoints.</p>
+<div class="sm-run-meta">
+    <strong aria-live="polite">@Unread unread</strong>
+    <button @onclick="Load" disabled="@(loading || saving)"><Glyph Name="refresh"/> Refresh</button>
+    <button @onclick="() => Mark(null)" disabled="@(loading || saving || Unread == 0)"><Glyph Name="check"/> Mark all as read</button>
+</div>
+@if (loading) { <LoadingState Label="Loading notifications…" /> }
+@if (error != null) { <p role="alert">@error</p> }
+@if (!loading && error == null && items.Count == 0)
+{
+    <p class="sm-panel">No alerts yet. Incident, recovery and diagnostic updates will appear here.</p>
+}
+<PageBar Count="total" Page="page" PageChanged="ChangePage" />
+<LocalTimes>
+    <div class="sm-run-list">
+        @foreach (var item in items)
+        {
+            <article class="sm-panel" data-unread="@(!item.IsRead ? "yes" : "no")" @key="item.Id">
+                <div class="sm-run-heading">
+                    <LocalTimestamp Value="item.CreatedAt" />
+                    <strong class="@(item.IsRead ? "" : "sm-run-pass")">@(item.IsRead ? "Read" : "Unread")</strong>
+                </div>
+                <h2>@Title(item.Type)</h2>
+                @if (item.EndpointId.HasValue) { <p>@item.ProjectName · @item.EndpointName</p> }
+                <p>@item.Message</p>
+                <div class="sm-run-meta">
+                    @if (item.IncidentId is Guid id)
+                    {
+                        <a href="@($"/incidents/{id}")">Incident details</a>
+                        <a href="@($"/diagnostics/{id}")">View Diagnostic Report</a>
+                    }
+                    @if (!item.IsRead)
+                    {
+                        <button disabled="@saving" @onclick="() => Mark(item.Id)">Mark as read</button>
+                    }
+                </div>
+            </article>
+        }
+    </div>
+</LocalTimes>
+
+@code {
+    private List<NotificationDto> items = [];
+    private int Unread, page, total;
+    private Task ChangePage(int number) { page = number; return Load(); }
+    private int version;
+    private bool loading, saving, disposed;
+    private string? error;
+
+    private static string Title(string type) => type switch
+    {
+        "Failure" => "Incident opened",
+        "Recovery" => "API recovered",
+        "DiagnosticReady" => "Diagnostic report ready",
+        _ => "Notification"
+    };
+
+    protected override Task OnInitializedAsync()
+    {
+        Realtime.Changed += Refresh;
+        return Load();
+    }
+
+    private async Task Load()
+    {
+        if (disposed) return;
+        var request = ++version;
+        loading = true;
+        error = null;
+        try
+        {
+            var data = await Api.PageAsync(page);
+            if (request == version)
+            {
+                items = data.Items;
+                total = data.Total;
+                Unread = data.Unread;
+            }
+        }
+        catch { if (request == version) error = "Could not load alerts. Refresh to try again."; }
+        finally { if (request == version) loading = false; }
+    }
+
+    private async Task Mark(Guid? id)
+    {
+        if (saving) return;
+        saving = true;
+        try
+        {
+            if (id.HasValue) await Api.MarkReadAsync(id.Value);
+            else await Api.MarkAllReadAsync();
+            await Load();
+        }
+        catch { error = "Could not update read status. Try again."; }
+        finally { saving = false; }
+    }
+
+    private void Refresh() => _ = InvokeAsync(async () => { await Load(); if (!disposed) StateHasChanged(); });
+    public void Dispose()
+    {
+        disposed = true;
+        version++;
+        Realtime.Changed -= Refresh;
+    }
+}

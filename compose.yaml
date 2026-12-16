@@ -1,0 +1,55 @@
+name: stackmedicai
+
+x-build: &build
+  context: .
+  dockerfile: StackMedicAI.API/Dockerfile
+
+x-runtime: &runtime
+  restart: unless-stopped
+  cap_drop: [ALL]
+  security_opt:
+    - no-new-privileges:true
+
+services:
+  api:
+    <<: *runtime
+    build:
+      <<: *build
+      target: api
+    environment:
+      ConnectionStrings__DefaultConnection: "${SUPABASE_CONNECTION_STRING:?Set the existing Supabase Npgsql connection string}"
+      Jwt__Key: "${JWT_KEY:?Set the JWT signing key}"
+      AI__ApiKey: "${GEMINI_API_KEY:-}"
+      AI__ModelId: "${GEMINI_MODEL_ID:-}"
+      AI__EmbeddingModel: "${GEMINI_EMBEDDING_MODEL:-}"
+      Cors__WebOrigin: "${WEB_ORIGIN:-}"
+    ports:
+      - "127.0.0.1:${API_PORT:-8081}:8080"
+
+  web:
+    <<: *runtime
+    build:
+      <<: *build
+      target: web
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      BackendUrl: "${BACKEND_URL:-http://api:8080/}"
+      HttpsAtProxy: "true"
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8080}:8080"
+    volumes:
+      - web-keys:/home/app/.aspnet/DataProtection-Keys
+
+  demo:
+    <<: *runtime
+    profiles: [demo]
+    build:
+      <<: *build
+      target: demo
+    ports:
+      - "127.0.0.1:${DEMO_PORT:-8082}:8080"
+
+volumes:
+  web-keys:

@@ -1,0 +1,98 @@
+@using System.Security.Claims
+@using System.Security.Cryptography
+@using System.Text
+@implements IDisposable
+@inject IJSRuntime JS
+@inject StackMedicAI.Shared.Services.ProfilePreferences Preferences
+@if (Sidebar)
+{
+    <NavLink class="navitem profile" href="/profile" title="My profile" aria-label="My profile">
+        <Avatar Style="@choice" Name="@Label" /><span>My profile</span>
+    </NavLink>
+}
+else if (Editor)
+{
+    <div class="identity"><Avatar Style="@choice" Name="@Label" /><div><h2>@Label</h2>@if (Label != Email) { <p>@Email</p> }<StatusPill Value="@Role" /></div></div>
+    <hr />
+    <h3 id="edit">Edit profile</h3>
+    <label>Display name<input @bind="name" maxlength="56" placeholder="@Email" autocomplete="off" /></label>
+    <fieldset class="avatars"><legend>Choose your avatar</legend>
+    @foreach (var style in Styles)
+    {
+        <button type="button" class="quiet" aria-pressed="@(choice == style ? "true" : "false")" @onclick="() => Choose(style)">
+            <Avatar Style="@style" Name="@Label" />@style
+        </button>
+    }
+    </fieldset>
+    <p class="meta">Saved for your account on this device. Your sign-in email stays the same.</p>
+    <button type="button" @onclick="Save"><Glyph Name="save" /> Save profile</button>
+    <span role="status">@notice</span>
+}
+else
+{
+    <details class="account">
+        <summary title="Account menu" aria-label="Account menu"><Avatar Style="@choice" Name="@Label" /></summary>
+        <div class="sm-panel">
+            <div class="identity"><Avatar Style="@choice" Name="@Label" />
+                <div><strong>@Label</strong>@if (Label != Email) { <small>@Email</small> }<small>@Role</small></div>
+            </div>
+            <a href="/profile"><Glyph Name="user" /> View profile</a>
+            <a href="/profile#edit"><Glyph Name="edit" /> Edit profile</a>
+            <a href="/profile#appearance"><Glyph Name="gear" /> Appearance</a>
+            <button type="button" class="quiet" data-theme-switch><Glyph Name="moon"/> Switch theme</button>
+            <SignOut />
+        </div>
+    </details>
+}
+@code {
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+    [Parameter] public bool Sidebar { get; set; }
+    [Parameter] public bool Editor { get; set; }
+    private static readonly string[] Styles = ["Initials", "Neutral", "Male", "Female"];
+    private string Email => User.Identity?.Name ?? "Account";
+    private string Role => User.IsInRole("Admin") ? "Administrator" : "Developer";
+    private string Label => string.IsNullOrWhiteSpace(name) ? Email : name;
+    private string name = "", choice = "Initials", notice = "";
+    private string? key;
+    private bool disposed;
+    protected override void OnInitialized() => Preferences.Saved += Updated;
+    protected override async Task OnAfterRenderAsync(bool first)
+    {
+        if (!first) return;
+        if (Editor)
+        {
+            try { await JS.InvokeVoidAsync("sm.syncTheme"); }
+            catch (JSException) { }
+        }
+        if (!Guid.TryParse(User.FindFirst("sub")?.Value, out var subject)) return;
+        key = "sm.profile." + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{DeviceState.Network.Backend}|{subject}")));
+        try
+        {
+            var stored = await JS.InvokeAsync<string[]?>("sm.profile", key);
+            if (!disposed && stored is [string alias, string style] && alias.Length <= 56 && Styles.Contains(style))
+            {
+                name = alias; choice = style; StateHasChanged();
+            }
+        }
+        catch (JSException) { }
+    }
+    private void Choose(string style) { choice = style; notice = ""; }
+    private async Task Save()
+    {
+        if (key == null || name.Length > 56) { notice = "Profile unavailable."; return; }
+        try
+        {
+            name = name.Trim();
+            await JS.InvokeVoidAsync("sm.profile", key, new[] { name, choice });
+            Preferences.Notify(key, name, choice);
+            notice = "Profile saved.";
+        }
+        catch (JSException) { notice = "Storage unavailable. Changes were not saved."; }
+    }
+    private void Updated(string account, string alias, string style)
+    {
+        if (key != account || Editor || disposed) return;
+        name = alias; choice = style; StateHasChanged();
+    }
+    public void Dispose() { disposed = true; Preferences.Saved -= Updated; }
+}

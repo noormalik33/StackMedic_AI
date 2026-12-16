@@ -1,0 +1,20 @@
+@using System.Text.Json
+@if (string.IsNullOrWhiteSpace(Body)) { <p>No response body recorded.</p> }
+else { <div class="copy-bar"><button type="button" class="quiet" data-copy><Glyph Name="copy" /><span aria-live="polite">Copy</span></button></div><pre tabindex="0" aria-label="Response body">@formatted</pre> }
+@code {
+    [Parameter] public string? Body { get; set; }
+    private static readonly JsonSerializerOptions Format = new() { WriteIndented = true };
+    private string? formatted, previous;
+    protected override void OnParametersSet()
+    {
+        if (Body == previous) return;
+        previous = formatted = Body;
+        if (string.IsNullOrWhiteSpace(Body)) return;
+        try
+        {
+            using var doc = JsonDocument.Parse(Body);
+            formatted = JsonSerializer.Serialize(doc.RootElement, Format);
+        }
+        catch (JsonException) { /* Preserve redacted, partial and non-JSON responses. */ }
+    }
+}

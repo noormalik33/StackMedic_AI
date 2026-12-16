@@ -1,0 +1,3 @@
+using StackMedicAI.Domain.Enums;
+namespace StackMedicAI.Domain.Entities;
+public class ApiTestRun { public Guid Id {get;set;} = Guid.NewGuid(); public DateTime CreatedAt {get;set;} = DateTime.UtcNow; public Guid EndpointId {get;set;} public int? StatusCode {get;set;} public long ResponseTimeMs {get;set;} public long LatencyMs {get;set;} public bool IsPassed {get;set;} public string ResponseSummary {get;set;} = ""; public string ErrorCategory {get;set;} = ""; public string? ErrorDetails {get;set;} public string ExecutionStatus {get;set;} = "Completed"; public string? ResponseBody {get;set;} public string? RequestMetadata {get;set;} }

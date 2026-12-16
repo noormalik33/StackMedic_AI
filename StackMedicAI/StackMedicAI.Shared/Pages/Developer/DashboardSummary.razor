@@ -1,0 +1,108 @@
+@using StackMedicAI.Application.DTOs
+@if (Data.System is { } system)
+{
+    <div class="metrics">
+        <Metric Icon="user" Label="Registered users" Value="@N(system.Users)">@system.Developers Developers · @system.Administrators Admins</Metric>
+        <Metric Icon="book" Label="Knowledge documents" Value="@N(system.Documents)">@system.Chunks chunks · @system.Embeddings embeddings</Metric>
+    </div>
+    <small>Role memberships can overlap.</small>
+}
+<div class="metrics">
+    <Metric Icon="folder" Label="Projects" Value="@N(Data.Projects)">@Data.Endpoints registered endpoints</Metric>
+    <Metric Icon="pulse" Label="Monitoring enabled" Value="@N(Data.Enabled)">@(Data.Endpoints - Data.Enabled) disabled</Metric>
+    <Metric Icon="play" Label="Test executions" Value="@N(Data.Tests)">@Data.Manual manual · @Data.Automatic auto · @(Data.Tests - Data.Manual - Data.Automatic) unknown</Metric>
+    <Metric Icon="check" Label="Test success" Value="@(Data.SuccessRate is double rate ? $"{rate:0.##}%" : "—")">Passed requests / total tests</Metric>
+</div>
+<div class="graphs">
+    <section class="sm-panel trend">
+        <div class="between"><h2>Response time</h2><span class="sm-run-badge">Latest @trend.Length tests</span></div>
+        @if (trend.Length == 0) { <div class="empty">No response times recorded yet.</div> }
+        else
+        {
+            <div class="plot">
+                <div class="axis"><span>@peak ms</span><span>@(peak / 2d) ms</span><span>0 ms</span></div>
+                <div class="trace">
+                    <svg viewBox="0 0 600 160" preserveAspectRatio="none" role="img" aria-label="Response time in milliseconds by execution, oldest to newest">
+                        <defs><linearGradient id="tint" x1="0" y1="0" x2="0" y2="1"><stop stop-color="var(--accent)" stop-opacity=".26"/><stop offset="1" stop-color="var(--accent)" stop-opacity="0"/></linearGradient></defs>
+                        @if (trend.Length > 1) {
+                            <polygon points="@($"0,160 {points} 600,160")" fill="url(#tint)" />
+                            <polyline points="@points" stroke="var(--accent)" fill="none" stroke-width="2.4" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>
+                        }
+                    </svg>
+                    @for (int i = 0; i < trend.Length; i++)
+                    {
+                        var sample = trend[i];
+                        <span class="dot" tabindex="0" data-side="@(X(i) < .35 ? "left" : X(i) > .65 ? "right" : "center")" style="@Position(i)" aria-label="@($"{sample.Endpoint} {sample.Milliseconds} milliseconds")">
+                            <span role="tooltip">@sample.Endpoint · @sample.Milliseconds ms<br /><LocalTimestamp Value="sample.At" /></span>
+                        </span>
+                    }
+                </div>
+            </div>
+            <div class="ends"><LocalTimestamp Value="trend[0].At" />@if (trend.Length > 1) { <LocalTimestamp Value="trend[^1].At" /> }</div>
+        }
+    </section>
+    <section class="sm-panel timeline">
+        <h2>@(Data.System == null ? "Recent activity" : "System activity")</h2>
+        @if (Data.Activity.Length == 0) { <p>No recorded activity yet.</p> }
+        @foreach (var x in Data.Activity.Take(8))
+        {
+            <div><Glyph Name="@(x.Kind == "Test" ? "play" : x.Kind == "Diagnostic" ? "spark" : "alert")" />
+                <div><strong>@x.Endpoint</strong><br /><small>@x.Kind · <LocalTimestamp Value="x.At" /></small></div>
+                <StatusPill Value="@x.Outcome" />
+            </div>
+        }
+    </section>
+</div>
+<div class="metrics">
+    <Metric Icon="clock" Label="Average response" Value="@(Data.AverageMs is double ms ? $"{ms:N1} ms" : "—")">All recorded tests</Metric>
+    <Metric Icon="alert" Label="Active incidents" Value="@N(Data.Active)">@Data.Resolved resolved</Metric>
+    <Metric Icon="spark" Label="AI reports" Value="@N(Data.Completed + Data.FailedReports + Data.Pending + Data.Processing)">@Data.Completed completed · @Data.Processing processing · @Data.Pending pending · @Data.FailedReports failed</Metric>
+    @if (Data.System == null) { <Metric Icon="bell" Label="Unread notifications" Value="@N(Data.Unread)"><a href="/notifications">Open inbox <Glyph Name="arrow" /></a></Metric> }
+</div>
+<div class="cards">
+    <Distribution Title="Test outcomes" Items="@(new[] { ("Passed", Data.Passed), ("Failed", Data.Failed) })" />
+    <Distribution Title="Incident severity" Items="@(new[] { ("Critical", Data.Critical), ("Major", Data.Active + Data.Resolved - Data.Critical - Data.Warning), ("Warning", Data.Warning) })" />
+    <Distribution Title="Endpoints · latest test" Items="@(new[] { ("Passed", Data.Healthy), ("Failed", Data.Unhealthy), ("Untested", Data.Endpoints - Data.Healthy - Data.Unhealthy) })" />
+</div>
+@if (Data.System == null)
+{
+    <div class="cards">
+        @foreach (var group in groups)
+        {
+            <section class="sm-panel">
+                <h2>@group.Label</h2>
+                @if (!Data.Activity.Any(x => x.Kind == group.Kind)) { <p>No records yet.</p> }
+                @foreach (var item in Data.Activity.Where(x => x.Kind == group.Kind).Take(5))
+                {
+                    <div class="event"><a href="@Link(item)">@item.Endpoint</a><StatusPill Value="@item.Outcome" />
+                        <small><LocalTimestamp Value="item.At" /> @if (item.Milliseconds.HasValue) { <span> · @item.Milliseconds ms</span> }</small>
+                    </div>
+                }
+            </section>
+        }
+    </div>
+}
+@code {
+    [Parameter, EditorRequired] public DashboardDto Data { get; set; } = default!;
+    private static readonly (string Kind, string Label)[] groups =
+        [("Test", "Recent tests"), ("Incident", "Recent incidents"), ("Diagnostic", "Recent AI reports")];
+    private DashboardDto? previous;
+    private DashboardEvent[] trend = [];
+    private long peak;
+    private string points = "";
+    private static string N(int n) => n.ToString("N0");
+    private double X(int i) => trend.Length == 1 ? .5 : (double)i / (trend.Length - 1);
+    private double Y(int i) => 1d - (double)(trend[i].Milliseconds ?? 0) / peak;
+    private string Position(int i) => FormattableString.Invariant($"left:{100*X(i)}%;top:{100*Y(i)}%");
+    protected override void OnParametersSet()
+    {
+        if (ReferenceEquals(previous, Data)) return;
+        previous = Data;
+        trend = Data.Activity.Where(x => x.Milliseconds.HasValue).Reverse().ToArray();
+        peak = Math.Max(1,trend.Select(x => x.Milliseconds ?? 0).DefaultIfEmpty().Max());
+        points = string.Join(" ", Enumerable.Range(0,trend.Length).Select(i => FormattableString.Invariant($"{600*X(i)},{160*Y(i)}")));
+    }
+    private static string Link(DashboardEvent x) => x.Kind switch {
+        "Incident" => $"/incidents/{x.IncidentId}", "Diagnostic" => $"/diagnostics/{x.IncidentId}", _ => "/test-history"
+    };
+}

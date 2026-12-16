@@ -1,0 +1,39 @@
+@using Microsoft.AspNetCore.Components.Authorization
+@implements IDisposable
+@if (DeviceState.Network.IsDevice)
+{
+    <div class="backend">
+        <strong>@(DeviceState.Network.Checking ? "Checking server…" : DeviceState.Offline ? "Server unavailable" : "Server connected")</strong>
+        <p class="meta">@(DeviceState.Network.Backend?.AbsoluteUri ?? "Set a trusted HTTPS API address to continue.")</p>
+        <AuthorizeView>
+            <Authorized><a href="/profile">Sign out before changing the server</a></Authorized>
+            <NotAuthorized>
+                <details open="@(DeviceState.Network.Backend == null)">
+                    <summary>API connection</summary>
+                    <label>Trusted backend URL<input type="url" placeholder="https://" @bind="address" /></label>
+                    <small>Use the API base address with a trusted certificate matching its hostname. Physical devices need a reachable network address. Only use servers you trust with your credentials.</small>
+                    <button class="quiet" type="button" @onclick="Apply">Save and check</button>
+                    @if (error != null) { <p role="alert">@error</p> }
+                </details>
+            </NotAuthorized>
+        </AuthorizeView>
+        @if (DeviceState.Offline) { <button class="quiet" disabled="@DeviceState.Network.Checking" type="button" @onclick="DeviceState.Network.Retry">Retry connection</button> }
+    </div>
+}
+@code {
+    private string address = "";
+    private string? error;
+    protected override void OnInitialized()
+    {
+        address = DeviceState.Network.Backend?.AbsoluteUri ?? "";
+        DeviceState.Changed += Render;
+    }
+    private void Render() => _ = InvokeAsync(StateHasChanged);
+    private void Apply()
+    {
+        try { error = null; DeviceState.Network.Configure(address); }
+        catch (ArgumentException ex) { error = ex.Message; }
+        catch { error = "Unable to save the server address."; }
+    }
+    public void Dispose() => DeviceState.Changed -= Render;
+}

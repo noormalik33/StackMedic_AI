@@ -1,0 +1,101 @@
+@attribute [Microsoft.AspNetCore.Authorization.Authorize(Roles = "Developer")]
+@page "/api-tester"
+@using StackMedicAI.Application.DTOs
+@using StackMedicAI.Shared.Services
+@inject EndpointApiService Endpoints
+@inject TestingApiService Tests
+
+<div class="head"><h1>API tester</h1><a href="/test-history"><Glyph Name="history" /> Test history</a></div>
+@if (loading) { <LoadingState /> }
+else if (endpoints.Count == 0 && error == null) { <p class="sm-panel">@if (DeviceState.Offline) { <span>No saved endpoints.</span> } else { <a href="/register-endpoint">Register an endpoint</a><span> to send your first request.</span> }</p> }
+else
+{
+    <div class="sm-panel">
+        <label>Registered endpoint<select disabled="@Busy" @bind="id" @bind:after="Clear">
+            <option value="@Guid.Empty">Choose a request</option>
+            @foreach (var e in endpoints) { <option value="@e.Id">@e.HttpMethod · @e.Name · @e.Url</option> }
+        </select></label>
+        @if (Current is { } saved)
+        {
+            <div class="between"><div><span class="verb">@saved.HttpMethod</span> <code>@saved.Url</code></div>
+            <button disabled="@(Busy || DeviceState.Offline)" @onclick="Run"><Glyph Name="play" /> @(running ? "Running…" : "Run saved test")</button></div>
+            <small>Run uses the saved configuration above. Save edits before running.</small>
+        }
+    </div>
+}
+@if (error != null) { <p role="alert">@error</p> }
+@if (Current is { } endpoint)
+{
+    <div class="split">
+        <section class="sm-panel">
+            <h2>Request configuration</h2>
+            @if (DeviceState.Offline)
+            {
+                <p>Saved settings · read-only</p><p>Expected HTTP @endpoint.ExpectedStatusCode · @endpoint.TimeoutSeconds s timeout · @endpoint.ResponseThresholdMs ms threshold</p>
+                <a href="/test-history">Review saved results</a>
+            }
+            else { <RequestEditor @key="endpoint" Item="endpoint" ProjectId="endpoint.ProjectId" Disabled="Busy" Saved="Updated" Saving="value => saving = value" /> }
+        </section>
+        <section class="sm-panel">
+            <h2>Response</h2>
+            @if (running) { <LoadingState Label="Waiting for the endpoint…" /> }
+            else if (result != null)
+            {
+                <div class="tools"><StatusPill Value="@(result.IsPassed ? "Passed" : "Failed")" />
+                    <strong>HTTP @(result.StatusCode?.ToString() ?? "—")</strong>
+                    <span><Glyph Name="clock" /> @result.LatencyMs ms</span></div>
+                <p class="sm-run-meta">@result.ExecutionStatus · @result.ResponseSummary</p>
+                @if (!string.IsNullOrEmpty(result.ErrorDetails)) { <p role="alert">@result.ErrorDetails</p> }
+                <ResponseView Body="@result.ResponseBody" />
+                @if (result.IncidentId is Guid incident) { <a href="@($"/diagnostics/{incident}")">Investigate failure →</a> }
+            }
+            else { <div class="empty"><Glyph Name="pulse" /><p>@(DeviceState.Offline ? "Live testing is disabled offline." : "Run a saved test to inspect its status, latency and response body.")</p></div> }
+        </section>
+    </div>
+    <section class="sm-panel"><div class="between"><h2><Glyph Name="spark" /> AI test suggestions</h2>
+        <button class="quiet" disabled="@(Busy || DeviceState.Offline)" @onclick="Suggest">@(suggesting ? "Generating…" : "Suggest read-only tests")</button></div>
+        <p>Suggestions are advisory. They never run automatically.</p>
+        @foreach (var idea in ideas) { <p><span class="verb">@idea.Method</span> <strong>@idea.Name</strong> · @idea.Rationale</p> }
+    </section>
+}
+@code {
+    [SupplyParameterFromQuery(Name="endpointId")] private Guid? EndpointId { get; set; }
+    [CascadingParameter] public Action<string>? Notify { get; set; }
+    private List<EndpointDto> endpoints = [];
+    private List<TestSuggestionDto> ideas = [];
+    private Guid id;
+    private EndpointDto? Current => endpoints.FirstOrDefault(e => e.Id == id);
+    private TestResultDto? result;
+    private bool running, saving, suggesting, loading = true;
+    private bool Busy => running || saving || suggesting;
+    private string? error;
+    protected override async Task OnInitializedAsync()
+    {
+        try { endpoints = await Endpoints.ListAsync(); id = endpoints.FirstOrDefault(x => x.Id == EndpointId)?.Id ?? Guid.Empty; }
+        catch { error = "Unable to load registered endpoints."; }
+        finally { loading = false; }
+    }
+    private void Clear() { result = null; error = null; ideas.Clear(); }
+    private void Updated(EndpointDto saved)
+    {
+        endpoints[endpoints.FindIndex(x => x.Id == saved.Id)] = saved;
+        Clear();
+        Notify?.Invoke("Request configuration saved.");
+    }
+    private async Task Run()
+    {
+        if (Busy || Current == null) return;
+        running = true; result = null; error = null;
+        try { result = await Tests.RunAsync(id); }
+        catch { error = "Request could not complete. Check the saved settings and connection."; }
+        finally { running = false; }
+    }
+    private async Task Suggest()
+    {
+        if (Busy || Current == null) return;
+        suggesting = true; error = null;
+        try { ideas = await Tests.GenerateAsync(id); }
+        catch { error = "Suggestions unavailable. Check your session or try again later."; }
+        finally { suggesting = false; }
+    }
+}

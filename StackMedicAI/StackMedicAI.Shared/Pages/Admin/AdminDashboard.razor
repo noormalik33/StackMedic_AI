@@ -1,0 +1,32 @@
+@page "/admin"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize(Roles = "Admin")]
+@using StackMedicAI.Application.DTOs
+@using StackMedicAI.Shared.Pages.Developer
+@inject StackMedicAI.Shared.Services.ApiClient Api
+
+<h1>System dashboard</h1>
+<nav class="sm-grid sm-actions"><a href="/admin/users">Manage users</a>
+    <a href="/admin/knowledge">Manage knowledge base</a></nav>
+<button disabled="@busy" @onclick="Load">Refresh</button>
+@if (busy) { <LoadingState Label="Loading system statistics…" /> }
+else if (data?.System is null)
+{
+    <p role="alert">Could not load statistics. Check your admin session and connection, then retry.</p>
+}
+else
+{
+    <LocalTimes><DashboardSummary Data="data" /></LocalTimes>
+}
+
+@code {
+    private DashboardDto? data;
+    private bool busy;
+    protected override Task OnInitializedAsync() => Load();
+    private async Task Load()
+    {
+        busy = true;
+        try { data = await Api.GetAsync<DashboardDto>("api/admin/dashboard"); }
+        catch { data = null; }
+        finally { busy = false; }
+    }
+}

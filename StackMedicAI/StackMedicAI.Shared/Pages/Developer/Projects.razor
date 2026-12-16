@@ -1,0 +1,47 @@
+@attribute [Microsoft.AspNetCore.Authorization.Authorize(Roles = "Developer")]
+@using StackMedicAI.Application.DTOs
+@using StackMedicAI.Shared.Services
+@page "/projects"
+@inject ProjectApiService Api
+<div class="head"><h1>Projects</h1>@if (!DeviceState.Offline) { <a class="primary" href="/create-project"><Glyph Name="plus" /> Create project</a> }</div>
+@if(loading){ <LoadingState /> }
+@if(!string.IsNullOrWhiteSpace(error)){<p role="alert">@error</p>}
+@if(editing != null)
+{
+    <section class="sm-panel"><h2>Edit project</h2><label>Name<input @bind="editName" maxlength="120" /></label>
+        <label>Description<textarea @bind="editDescription"></textarea></label>
+        <div class="tools"><button disabled="@busy" @onclick="SaveEdit"><Glyph Name="save"/> Save changes</button><button class="quiet" disabled="@busy" @onclick="CancelEdit">Cancel</button></div>
+    </section>
+}
+@if(!loading && editing == null)
+{
+    <input type="search" aria-label="Search projects" placeholder="Search projects" @bind="filter" @bind:after="() => page = 0" @bind:event="oninput" />
+    var rows = items.Where(x => $"{x.Name} {x.Description}".Contains(filter.Trim(),StringComparison.OrdinalIgnoreCase)).ToList();
+    @if(rows.Count == 0){ <p class="sm-panel">No projects to show. Create a project or change the search.</p> }
+    else
+    {
+        <PageBar Count="rows.Count" @bind-Page="page" />
+        <div class="datawrap"><table><thead><tr><th>Project</th><th>Description</th><th>Actions</th></tr></thead><tbody>
+        @foreach(var p in rows.Skip(Math.Min(page,(rows.Count-1)/10)*10).Take(10))
+        {
+            <tr @key="p.Id"><td><a href="@($"/projects/{p.Id}")"><Glyph Name="folder" /> @p.Name</a></td><td data-label="Description">@p.Description</td>
+            <td><div class="tools"><button class="quiet" disabled="@(busy || DeviceState.Offline)" @onclick="()=>Edit(p)"><Glyph Name="edit" /> Edit</button>
+            <ConfirmAction Disabled="busy" Message="@($"Delete {p.Name} and its related records? This cannot be undone.")" Confirm="()=>Delete(p.Id)" /></div></td></tr>
+        }
+        </tbody></table></div>
+    }
+}
+@code {
+    [CascadingParameter] public Action<string>? Notify { get; set; }
+    private int page;
+    private string filter = "";
+    private List<ProjectDto> items=new(); private ProjectDto? editing; private string editName="",editDescription="",error=""; private bool loading,busy;
+    protected override async Task OnInitializedAsync()=>await Load();
+    private async Task Load(){loading=true;error="";try{items=await Api.ListAsync();}catch(Exception ex){error=Message(ex);}finally{loading=false;}}
+    private void Edit(ProjectDto p){editing=p;editName=p.Name;editDescription=p.Description;error="";}
+    private void CancelEdit()=>editing=null;
+    private async Task SaveEdit(){if(editing is null)return;if(string.IsNullOrWhiteSpace(editName)||editName.Trim().Length>120){error="Project name is required and must be 120 characters or fewer.";return;}busy=true;try{var updated=await Api.UpdateAsync(editing.Id,new(editName,editDescription));items[items.FindIndex(x=>x.Id==updated.Id)]=updated;editing=null;Notify?.Invoke("Project updated.");}catch(Exception ex){error=Message(ex);}finally{busy=false;}}
+    private async Task Delete(Guid id){busy=true;error="";try{await Api.DeleteAsync(id);items.RemoveAll(x=>x.Id==id);Notify?.Invoke("Project deleted.");}catch(Exception ex){error=Message(ex);}finally{busy=false;}}
+    private static string Message(Exception ex)=>ex.Message.Replace("\"","").Replace("{","").Replace("}","");
+}
+

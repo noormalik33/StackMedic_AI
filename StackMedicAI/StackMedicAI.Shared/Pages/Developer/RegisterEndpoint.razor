@@ -1,0 +1,30 @@
+@attribute [Microsoft.AspNetCore.Authorization.Authorize(Roles = "Developer")]
+@page "/register-endpoint"
+@using StackMedicAI.Application.DTOs
+@inject StackMedicAI.Shared.Services.ProjectApiService Projects
+@inject NavigationManager Nav
+<h1>Register endpoint</h1>
+@if (loading) { <LoadingState /> }
+else if (failed) { <p role="alert">Projects unavailable. Check your connection.</p> }
+else if (projects.Count == 0) { <p class="sm-panel"><a href="/create-project">Create a project</a> to register your first endpoint.</p> }
+else
+{
+    <section class="sm-panel">
+        <label>Project<select @bind="projectId" disabled="@saving"><option value="@Guid.Empty">Choose a project</option>
+        @foreach (var x in projects) { <option value="@x.Id">@x.Name</option> }</select></label>
+        <RequestEditor ProjectId="projectId" Saved="Created" Saving="value => saving = value" />
+    </section>
+}
+@code {
+    [SupplyParameterFromQuery(Name="projectId")] private Guid? Project { get; set; }
+    private List<ProjectDto> projects = [];
+    private Guid projectId;
+    private bool loading = true, failed, saving;
+    protected override async Task OnInitializedAsync()
+    {
+        try { projects = await Projects.ListAsync(); projectId = projects.FirstOrDefault(p => p.Id == Project)?.Id ?? Guid.Empty; }
+        catch { failed = true; }
+        finally { loading = false; }
+    }
+    private void Created(EndpointDto e) => Nav.NavigateTo($"/projects/{e.ProjectId}");
+}
