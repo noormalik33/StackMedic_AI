@@ -137,8 +137,8 @@ Use an authorized GitHub account. On Windows, install the .NET 10 SDK if missing
 
 ```powershell
 winget install --id Microsoft.DotNet.SDK.10 --exact
-git clone https://github.com/noormalik33/StackMedicAI.git
-cd StackMedicAI
+git clone https://github.com/noormalik33/StackMedic_AI.git
+cd StackMedic_AI
 dotnet dev-certs https --trust
 dotnet restore StackMedicAI.API
 dotnet restore StackMedicAI/StackMedicAI.Web

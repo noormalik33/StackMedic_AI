@@ -494,6 +494,6 @@ Reviewed the candidate files, all 61 documentation captures, template configurat
 
 ### GitHub publication verified
 
-Authenticated as noormalik33 and published the reviewed snapshot to [StackMedicAI](https://github.com/noormalik33/StackMedicAI) on main. GitHub confirmed private visibility, main as default, and initial commit c4d2d227ad01307d965566e757ae59225c947806. The remote tree matched the reviewed local tree with 492 files, nine projects and 5,472,177 bytes of file content. It includes the Dockerfile, Compose configuration and safe template. No excluded backups or detected live secrets were in that snapshot.
+Authenticated as noormalik33 and published the reviewed snapshot to [StackMedicAI](https://github.com/noormalik33/StackMedic_AI) on main. GitHub confirmed private visibility, main as default, and initial commit c4d2d227ad01307d965566e757ae59225c947806. The remote tree matched the reviewed local tree with 492 files, nine projects and 5,472,177 bytes of file content. It includes the Dockerfile, Compose configuration and safe template. No excluded backups or detected live secrets were in that snapshot.
 
 GitHub returned rendered README HTML with 18 image tags, the logo, Windows capture, database link and Mermaid source. Relative targets resolved in the matching tree. Browser-side diagram rendering and image display were not visually verified on GitHub. All previously deferred verification tasks remain open.
